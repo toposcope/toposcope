@@ -6,6 +6,8 @@ A version section may carry one paragraph that starts **Before you upgrade:**: b
 
 ## Unreleased
 
+## 0.15.14
+
 A share can read monitors: its scope's new `monitors` list names the services whose monitors it reads, or `*`. `GET /share/v1/monitors` answers each one's state, since when it is open, and the stretches it was open in a window, never its query, the message that opened it or where it calls. An admin console can show which alerts fire without a person's token. A share made before keeps reading no monitors. The share dialog keeps the list on an edit and does not edit it yet.
 
 ## 0.15.13
