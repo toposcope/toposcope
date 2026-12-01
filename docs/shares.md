@@ -8,6 +8,8 @@ A share is a **scope of data** and a **secret**. It is not tied to one panel: on
 
 Aggregates only, over time buckets: a metric series (an average, a percentile, a sum, a rate), a count or rate of log rows, Top-N counts by a key. Never log lines, events, traces, profiles or fingerprints — those carry account ids, sandbox ids and addresses.
 
+A share may also read monitors, when its scope names their services: each one's state and the stretches it was open, never its query, the message of the result that opened it, or where it calls.
+
 A bucketed count does not carry an id, unless a split or a narrowing names one. That is why both are lists the operator writes on the share:
 
 | List | What it allows |
@@ -82,6 +84,7 @@ Inside `scope`:
 | `metric_labels` | Equality matchers, as `ml=` writes them, added to every metric read. |
 | `logs` | A `q` added to every log read, or `null`: the share reads no logs. |
 | `split`, `narrow` | The lists in [What a share can read](#what-a-share-can-read), up to 16 each. |
+| `monitors` | The services whose monitors the share reads (`api`, `db-backup`), up to 50, or `*` for every monitor. Empty, the default: none. The share dialog keeps this list but does not edit it yet: set it over the API. |
 
 ## Named panels
 
@@ -156,6 +159,47 @@ curl -H "Authorization: Bearer $TOPOSCOPE_SHARE" \
 | `GET /share/v1/top?key=host&n=10` | The busiest values of a split key among the scope's log rows. |
 | `GET /share/v1/names` | The metric names the share can read in the window, with kind and unit, and the values of its split and narrow keys. |
 | `GET /share/v1/latest?metric=&by=&lookback=` | The newest point of each value of a label: see [Latest value per label](#latest-value-per-label). |
+| `GET /share/v1/monitors?range=24h` | The scope's monitors and their stretches in the window: see [Monitors](#monitors). |
+
+### Monitors
+
+An admin console shows which of its alerts are open, since when, and how often each opened lately. `monitors` gives that for the monitors of the services the scope names, without the console signing in.
+
+This call reads the monitors and their stretches over the last 7 days:
+
+```bash
+curl -H "Authorization: Bearer $TOPOSCOPE_SHARE" \
+  'https://logs.example.com/share/v1/monitors?range=7d'
+```
+
+It answers each monitor by name:
+
+```json
+{
+  "from": "2026-11-24T12:00:00.000Z",
+  "to": "2026-12-01T12:00:00.000Z",
+  "monitors": [
+    {
+      "id": "8f2c…", "name": "Box not answering", "service": "api", "host": null,
+      "source": "search", "kind": "threshold", "state": "open", "paused": false,
+      "open_since": "2026-12-01T11:30:00.000Z",
+      "last_result": "fail", "last_value": 2, "last_result_at": "2026-12-01T11:59:00.000Z",
+      "stretches": [
+        { "opened_at": "2026-12-01T11:30:00.000Z", "resolved_at": null, "closed_by": null, "open_value": 3, "open_count": 3, "last_value": 2 }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `state` | `ok` or `open`. |
+| `open_since` | When its open stretch opened; `null` while it is ok. |
+| `stretches` | The stretches open at any time in the window, oldest first. `closed_by` is `ok`, or `edit` when what it reads was changed or it was paused. |
+| `host` | The host it checks, where it names one. |
+
+The window is `range=` (24 hours unless said) or `from` and `to`, inside the share's [limits](#limits). A share whose scope names no monitors answers `404`.
 
 ### Latest value per label
 

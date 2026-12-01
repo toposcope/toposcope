@@ -32,6 +32,8 @@ type Draft = {
   logs: string;
   split: string;
   narrow: string;
+  /** The scope's monitors, which the dialog has no field for yet: kept as they are, so an edit here does not drop them. */
+  monitors: string[];
   minStep: string;
   maxRange: string;
   maxLookback: string;
@@ -52,6 +54,7 @@ function blankDraft(): Draft {
     logs: "",
     split: "",
     narrow: "",
+    monitors: [],
     minStep: "1m",
     maxRange: "7d",
     maxLookback: "30d",
@@ -69,6 +72,7 @@ function draftOf(share: ShareView): Draft {
     logs: share.scope.logs ?? "",
     split: share.scope.split.join(" "),
     narrow: share.scope.narrow.join(" "),
+    monitors: share.scope.monitors ?? [],
     minStep: share.limits.min_step,
     maxRange: share.limits.max_range,
     maxLookback: share.limits.max_lookback,
@@ -88,6 +92,7 @@ function bodyOf(draft: Draft, keepTtl: string | undefined) {
       logs: draft.logs.trim() || null,
       split: words(draft.split),
       narrow: words(draft.narrow),
+      monitors: draft.monitors,
     },
     limits: {
       min_step: draft.minStep.trim(),

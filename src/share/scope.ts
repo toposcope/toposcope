@@ -16,9 +16,17 @@ export type ShareScope = {
   split: string[];
   /** Keys a caller may narrow by, as `key:value`. */
   narrow: string[];
+  /**
+   * The services whose monitors the share may read (`GET /share/v1/monitors`), or `*` for every
+   * monitor. Empty: none. A monitor is read as its state and stretches, never its query, its
+   * results' messages or where it calls.
+   */
+  monitors: string[];
 };
 
 export const maxScopeNames = 50;
+/** A service a monitor is about, as a monitor's save takes it. */
+const servicePattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 /** Keys in split, and in narrow: an admin console narrows by a dozen labels across its metrics (agental's API, 2026-12-01). */
 export const maxScopeKeys = 16;
 
@@ -112,8 +120,12 @@ export function parseShareScope(raw: unknown): ShareScope | Fail {
       logs = q;
     }
   }
-  if (metric_names.length === 0 && logs === null) {
-    return { error: "a share reads metrics, logs or both: give metric_names or logs" };
+  const monitors = monitorServices(rec.monitors);
+  if ("error" in monitors) {
+    return monitors;
+  }
+  if (metric_names.length === 0 && logs === null && monitors.length === 0) {
+    return { error: "a share reads metrics, logs or monitors: give metric_names, logs or monitors" };
   }
   const split = keyList(rec.split, "split");
   if ("error" in split) {
@@ -128,7 +140,39 @@ export function parseShareScope(raw: unknown): ShareScope | Fail {
       return { error: `narrow: ${key} is fixed by metric_labels` };
     }
   }
-  return { metric_names, metric_labels, logs, split, narrow };
+  return { metric_names, metric_labels, logs, split, narrow, monitors };
+}
+
+function monitorServices(raw: unknown): string[] | Fail {
+  if (raw === undefined || raw === null) {
+    return [];
+  }
+  const items = typeof raw === "string" ? raw.split(/[\s,]+/) : Array.isArray(raw) ? raw : null;
+  if (!items) {
+    return { error: "monitors is a list of services, or *" };
+  }
+  const services: string[] = [];
+  for (const item of items) {
+    const service = typeof item === "string" ? item.trim().toLowerCase() : null;
+    if (service === "") {
+      continue;
+    }
+    if (service === null || (service !== "*" && !servicePattern.test(service))) {
+      return { error: `monitors: "${String(item)}" is not a service` };
+    }
+    if (!services.includes(service)) {
+      services.push(service);
+    }
+  }
+  if (services.length > maxScopeNames) {
+    return { error: `monitors holds at most ${maxScopeNames} services` };
+  }
+  return services;
+}
+
+/** Whether a monitor about this service is inside the scope. */
+export function monitorAllowed(scope: ShareScope, service: string | undefined): boolean {
+  return scope.monitors.includes("*") || (service !== undefined && scope.monitors.includes(service.toLowerCase()));
 }
 
 /** The scope as the API writes it back: labels in their `ml=` spelling. */

@@ -159,6 +159,16 @@ function stepMs(filters: SearchFilters): number {
 }
 
 /** A read the share does not allow: counted and written down, then answered. */
+/** A refused share read, counted against the share. */
+export function refuseShareRead(c: Context, error: string, status: 400 | 404): Response {
+  return refuse(c, error, status);
+}
+
+/** A share read answered, counted as a read. */
+export function shareReadDone(c: Context, body: unknown): Response {
+  return done(c, body);
+}
+
 function refuse(c: Context, error: string, status: 400 | 404): Response {
   noteRefused(c.get("share").name, originOf(c), c.req.path, error);
   return c.json({ error }, status);
