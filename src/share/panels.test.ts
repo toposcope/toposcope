@@ -26,6 +26,7 @@ describe("named panels on a share (#266, 26k)", () => {
       logs: "service:payroll",
       split: ["host", "level", "pool"],
       narrow: [],
+      monitors: [],
     });
     expect(deriveShareScope(panels, null)).toEqual({ error: "a log panel reads the share's logs: give scope.logs (a q) or logs" });
   });

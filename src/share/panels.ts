@@ -100,7 +100,7 @@ export function deriveShareScope(panels: SharePanel[], logs: string | null): Sha
   }
   const split = [...new Set(panels.flatMap((p) => [p.params.split, p.params.key]).filter((k): k is string => Boolean(k) && k !== "none"))].sort();
   const narrow = [...new Set(panels.flatMap((p) => Object.keys(parseMetricLabels(p.params.ml ?? ""))).filter((k) => !(k in metric_labels)))].sort();
-  return { metric_names: names, metric_labels, logs: panels.some(isLogPanel) ? logs : null, split, narrow };
+  return { metric_names: names, metric_labels, logs: panels.some(isLogPanel) ? logs : null, split, narrow, monitors: [] };
 }
 
 function nameCovered(name: string, patterns: string[]): boolean {

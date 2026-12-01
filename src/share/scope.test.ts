@@ -3,6 +3,7 @@ import {
   logQueryFor,
   metricAllowed,
   metricLabelsFor,
+  monitorAllowed,
   parseNarrowing,
   parseShareScope,
   type ShareScope,
@@ -39,12 +40,25 @@ describe("share scope", () => {
       logs: "service:payroll",
       split: ["host", "pool"],
       narrow: ["host", "pool"],
+      monitors: [],
     });
   });
 
-  test("reads metrics, logs or both, never nothing", () => {
+  test("monitors names the services whose monitors it reads, or *; a share may read monitors alone", () => {
+    const watch = scope({ monitors: "api, db-backup api" });
+    expect(watch.monitors).toEqual(["api", "db-backup"]);
+    expect(monitorAllowed(watch, "api")).toBe(true);
+    expect(monitorAllowed(watch, "billing")).toBe(false);
+    expect(monitorAllowed(watch, undefined)).toBe(false);
+    expect(monitorAllowed(scope({ ...payroll, monitors: ["*"] }), undefined)).toBe(true);
+    expect(monitorAllowed(scope(), "api")).toBe(false);
+    expect(parseShareScope({ monitors: ["api", "a b"] })).toEqual({ error: 'monitors: "a b" is not a service' });
+    expect(parseShareScope({ monitors: 3 })).toEqual({ error: "monitors is a list of services, or *" });
+  });
+
+  test("reads metrics, logs or monitors, never nothing", () => {
     expect(parseShareScope({ metric_names: [] })).toEqual({
-      error: "a share reads metrics, logs or both: give metric_names or logs",
+      error: "a share reads metrics, logs or monitors: give metric_names, logs or monitors",
     });
     expect(scope({ logs: "service:api" }).metric_names).toEqual([]);
     expect(scope({ metric_names: "cpu" }).logs).toBeNull();

@@ -1413,6 +1413,7 @@ Each read takes Search's `range=` / `from` / `to` / `step=`. Events, traces, pro
 | `GET /share/v1/top?key=&n=` | Top-N counts of a `split` key among the scope's log rows (`omit=0`) |
 | `GET /share/v1/names` | The scope's metric names in the window with kind and unit, whether it reads logs, and up to 50 values of each split and narrow key inside the scope |
 | `GET /share/v1/latest?metric=&by=&lookback=` | The latest value per name and label value |
+| `GET /share/v1/monitors?range=` | The scope's monitors: state, open since, stretches in the window |
 
 The scan budget that guards `logs` reads applies unchanged to share reads: over it, a log series answers 200 with `refused` and why.
 
