@@ -25,6 +25,13 @@ function scope(raw: Record<string, unknown> = payroll): ShareScope {
 }
 
 describe("share scope", () => {
+  test("split and narrow hold up to 16 keys each, and say so past it", () => {
+    const keys = Array.from({ length: 16 }, (_, i) => `k${i}`);
+    expect(scope({ ...payroll, split: keys, narrow: keys }).narrow).toEqual(keys);
+    expect(parseShareScope({ ...payroll, narrow: [...keys, "k16"] })).toEqual({ error: "narrow holds at most 16 keys" });
+    expect(parseShareScope({ ...payroll, split: [...keys, "k16"] })).toEqual({ error: "split holds at most 16 keys" });
+  });
+
   test("parses names, labels, logs, split and narrow", () => {
     expect(scope()).toEqual({
       metric_names: ["shop_*", "sandbox_starts"],
