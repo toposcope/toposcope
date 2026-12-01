@@ -6,6 +6,8 @@ A version section may carry one paragraph that starts **Before you upgrade:**: b
 
 ## Unreleased
 
+## 0.15.13
+
 A share's `split` and `narrow` lists hold up to 16 keys each, not 8: one share can serve a console that narrows its metrics by a dozen labels.
 
 ## 0.15.12
