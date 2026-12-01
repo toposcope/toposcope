@@ -81,7 +81,7 @@ Inside `scope`:
 | `metric_names` | Exact names or prefix globs (`shop_*`), up to 50. A metric outside them reads as one that does not exist. |
 | `metric_labels` | Equality matchers, as `ml=` writes them, added to every metric read. |
 | `logs` | A `q` added to every log read, or `null`: the share reads no logs. |
-| `split`, `narrow` | The lists in [What a share can read](#what-a-share-can-read), up to 8 each. |
+| `split`, `narrow` | The lists in [What a share can read](#what-a-share-can-read), up to 16 each. |
 
 ## Named panels
 

@@ -19,7 +19,8 @@ export type ShareScope = {
 };
 
 export const maxScopeNames = 50;
-export const maxScopeKeys = 8;
+/** Keys in split, and in narrow: an admin console narrows by a dozen labels across its metrics (agental's API, 2026-12-01). */
+export const maxScopeKeys = 16;
 
 type Fail = { error: string };
 
