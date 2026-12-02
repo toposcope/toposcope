@@ -11,6 +11,8 @@ export type ShareView = {
     narrow: string[];
     /** The services whose monitors it reads, or `*`; absent from a share made before 0.15.14. */
     monitors?: string[];
+    /** The log lines it reads, by the keys a read names; absent from a share made before 0.15.15. */
+    lines?: { about: string[]; fields: string[] } | null;
   };
   limits: { min_step: string; max_range: string; max_lookback: string; reads_per_minute: number };
   embed: { frame_ancestors: string[]; ticket_ttl: string };

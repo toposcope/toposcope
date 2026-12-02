@@ -6,9 +6,11 @@ A share is a **scope of data** and a **secret**. It is not tied to one panel: on
 
 ## What a share can read
 
-Aggregates only, over time buckets: a metric series (an average, a percentile, a sum, a rate), a count or rate of log rows, Top-N counts by a key. Never log lines, events, traces, profiles or fingerprints — those carry account ids, sandbox ids and addresses.
+Aggregates, over time buckets: a metric series (an average, a percentile, a sum, a rate), a count or rate of log rows, Top-N counts by a key. Never events, traces, profiles or fingerprints — those carry account ids, sandbox ids and addresses — and log lines only as the next paragraph says.
 
 A share may also read monitors, when its scope names their services: each one's state and the stretches it was open, never its query, the message of the result that opened it, or where it calls.
+
+A share may read log lines when its scope has `lines`, and only the lines about one record a read names: the rows inside `logs` that carry one of the ids it gives, by the keys `lines.about` lists. Each row comes back with the attributes `lines.fields` lists and no others, its IP addresses cut to their network (an IPv4 address to its /24, an IPv6 one to its /48) and its email addresses replaced by `[email]`. See [Lines](#lines).
 
 A bucketed count does not carry an id, unless a split or a narrowing names one. That is why both are lists the operator writes on the share:
 
@@ -85,6 +87,7 @@ Inside `scope`:
 | `logs` | A `q` added to every log read, or `null`: the share reads no logs. |
 | `split`, `narrow` | The lists in [What a share can read](#what-a-share-can-read), up to 16 each. |
 | `monitors` | The services whose monitors the share reads (`api`, `db-backup`), up to 50, or `*` for every monitor. Empty, the default: none. The share dialog keeps this list but does not edit it yet: set it over the API. |
+| `lines` | `null`, the default: the share reads no log lines. Or `{ "about": [...], "fields": [...] }`: `about` the keys a lines read names its record by (`sandbox_id`, `box`), at least 1 and up to 16, and `fields` the attributes each row keeps, up to 50. Needs `logs`. The share dialog keeps it but does not edit it yet: set it over the API. |
 
 ## Named panels
 
@@ -160,6 +163,7 @@ curl -H "Authorization: Bearer $TOPOSCOPE_SHARE" \
 | `GET /share/v1/names` | The metric names the share can read in the window, with kind and unit, and the values of its split and narrow keys. |
 | `GET /share/v1/latest?metric=&by=&lookback=` | The newest point of each value of a label: see [Latest value per label](#latest-value-per-label). |
 | `GET /share/v1/monitors?range=24h` | The scope's monitors and their stretches in the window: see [Monitors](#monitors). |
+| `GET /share/v1/lines?about=sandbox_id:sbx_1&range=1h` | The scope's log rows about one record, newest first: see [Lines](#lines). |
 
 ### Monitors
 
@@ -200,6 +204,50 @@ It answers each monitor by name:
 | `host` | The host it checks, where it names one. |
 
 The window is `range=` (24 hours unless said) or `from` and `to`, inside the share's [limits](#limits). A share whose scope names no monitors answers `404`.
+
+### Lines
+
+An admin console shows the log lines about the record an operator opened: one sandbox, one box, one account. `lines` gives those rows, and only those, without the console holding a token that reads every row.
+
+The share is made with the keys records are named by and the attributes a row keeps:
+
+```json
+"scope": {
+  "logs": "service:api OR service:agent",
+  "lines": { "about": ["sandbox_id", "box", "host", "account_id"], "fields": ["event", "sandbox_id", "box", "why"] }
+}
+```
+
+This call reads the warnings and errors about one sandbox over the last hour:
+
+```bash
+curl -H "Authorization: Bearer $TOPOSCOPE_SHARE" \
+  'https://logs.example.com/share/v1/lines?about=sandbox_id:sbx_1&range=1h&level=warn'
+```
+
+```json
+{
+  "from": "2026-12-02T09:00:00.000Z",
+  "to": "2026-12-02T10:00:00.000Z",
+  "total": 1,
+  "lines": [
+    { "ts": "2026-12-02T09:41:07.211Z", "service": "api", "host": "control", "level": "warn",
+      "message": "sandbox sbx_1 refused a call from 203.0.113.0/24",
+      "attrs": { "event": "sandbox.refused", "sandbox_id": "sbx_1" } }
+  ],
+  "next_cursor": null
+}
+```
+
+| Param | Meaning |
+| --- | --- |
+| `about` | Required: `key:value`, up to 4 by comma, each key from `lines.about`. A row is read when it carries any of them (`box:ovh-01,host:ovh-01`). A value is an id or a name: letters, digits and `._:/-`. |
+| `level` | That level and above: `warn` reads `warn`, `error` and `fatal`. |
+| `service` | Up to 8 services by comma, inside `logs`. |
+| `limit` | Rows, 1–200, 100 unless said. |
+| `cursor` | The last answer's `next_cursor`, for the rows before it; `null` when there are none. |
+
+The window is `range=` (1 hour unless said) or `from` and `to`, inside the share's [limits](#limits). An attribute `fields` does not list is never sent, whatever it holds; a value that is not text is sent as JSON text. A share without `lines` answers `404`, and so does one without `logs`. Each read counts against the share like any other (see [What a share was used for](#what-a-share-was-used-for)); what it was about is the reading app's to log.
 
 ### Latest value per label
 

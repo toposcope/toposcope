@@ -34,6 +34,8 @@ type Draft = {
   narrow: string;
   /** The scope's monitors, which the dialog has no field for yet: kept as they are, so an edit here does not drop them. */
   monitors: string[];
+  /** The scope's lines, which the dialog has no field for yet either: kept as they are. */
+  lines: { about: string[]; fields: string[] } | null;
   minStep: string;
   maxRange: string;
   maxLookback: string;
@@ -55,6 +57,7 @@ function blankDraft(): Draft {
     split: "",
     narrow: "",
     monitors: [],
+    lines: null,
     minStep: "1m",
     maxRange: "7d",
     maxLookback: "30d",
@@ -73,6 +76,7 @@ function draftOf(share: ShareView): Draft {
     split: share.scope.split.join(" "),
     narrow: share.scope.narrow.join(" "),
     monitors: share.scope.monitors ?? [],
+    lines: share.scope.lines ?? null,
     minStep: share.limits.min_step,
     maxRange: share.limits.max_range,
     maxLookback: share.limits.max_lookback,
@@ -93,6 +97,7 @@ function bodyOf(draft: Draft, keepTtl: string | undefined) {
       split: words(draft.split),
       narrow: words(draft.narrow),
       monitors: draft.monitors,
+      lines: draft.lines,
     },
     limits: {
       min_step: draft.minStep.trim(),
@@ -238,7 +243,7 @@ export function SharesDialog({ open, onOpenChange, onOpenUse }: Props) {
   }
 
   if (mode !== "list") {
-    const field = (key: keyof Draft, opts: { id: string; placeholder?: string; disabled?: boolean; aside?: string | null }) => (
+    const field = (key: Exclude<keyof Draft, "lines">, opts: { id: string; placeholder?: string; disabled?: boolean; aside?: string | null }) => (
       <DialogControl className={opts.disabled ? "opacity-60" : undefined}>
         <input
           id={opts.id}

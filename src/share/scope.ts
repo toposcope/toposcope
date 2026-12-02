@@ -22,6 +22,20 @@ export type ShareScope = {
    * results' messages or where it calls.
    */
   monitors: string[];
+  /**
+   * Log lines the share may read (`GET /share/v1/lines`), or null: none. A read names the rows it
+   * is about by `about` keys (`sandbox_id:sbx_1`) and gets only rows that carry one of them, inside
+   * `logs`. Each row comes back with the attrs `fields` lists, and with IP addresses cut to their
+   * network and email addresses masked in its message and those attrs.
+   */
+  lines: ShareLines | null;
+};
+
+export type ShareLines = {
+  /** The keys a lines read must name a value of: a row is read only when it carries one of them. */
+  about: string[];
+  /** The attrs a row comes back with; any other attr is left out. */
+  fields: string[];
 };
 
 export const maxScopeNames = 50;
@@ -43,7 +57,7 @@ function namePattern(raw: unknown): string | null {
   return isMetricIdent(text.endsWith("*") ? text.slice(0, -1) : text) ? text : null;
 }
 
-function keyList(raw: unknown, what: string): string[] | Fail {
+function keyList(raw: unknown, what: string, max = maxScopeKeys): string[] | Fail {
   if (raw === undefined || raw === null) {
     return [];
   }
@@ -67,8 +81,8 @@ function keyList(raw: unknown, what: string): string[] | Fail {
       keys.push(key);
     }
   }
-  if (keys.length > maxScopeKeys) {
-    return { error: `${what} holds at most ${maxScopeKeys} keys` };
+  if (keys.length > max) {
+    return { error: `${what} holds at most ${max} keys` };
   }
   return keys;
 }
@@ -124,6 +138,10 @@ export function parseShareScope(raw: unknown): ShareScope | Fail {
   if ("error" in monitors) {
     return monitors;
   }
+  const lines = shareLines(rec.lines, logs);
+  if (lines !== null && "error" in lines) {
+    return lines;
+  }
   if (metric_names.length === 0 && logs === null && monitors.length === 0) {
     return { error: "a share reads metrics, logs or monitors: give metric_names, logs or monitors" };
   }
@@ -140,7 +158,35 @@ export function parseShareScope(raw: unknown): ShareScope | Fail {
       return { error: `narrow: ${key} is fixed by metric_labels` };
     }
   }
-  return { metric_names, metric_labels, logs, split, narrow, monitors };
+  return { metric_names, metric_labels, logs, split, narrow, monitors, lines };
+}
+
+/** At most this many `about` keys and `fields` on a share's lines. */
+export const maxLineFields = 50;
+
+function shareLines(raw: unknown, logs: string | null): ShareLines | Fail | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    return { error: "lines is an object of about and fields, or null" };
+  }
+  const rec = raw as Record<string, unknown>;
+  if (logs === null) {
+    return { error: "lines are read inside logs: give logs too" };
+  }
+  const about = keyList(rec.about, "lines.about", maxScopeKeys);
+  if ("error" in about) {
+    return about;
+  }
+  if (about.length === 0) {
+    return { error: "lines.about names at least one key a read must name a value of" };
+  }
+  const fields = keyList(rec.fields, "lines.fields", maxLineFields);
+  if ("error" in fields) {
+    return fields;
+  }
+  return { about, fields };
 }
 
 function monitorServices(raw: unknown): string[] | Fail {
