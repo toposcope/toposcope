@@ -41,6 +41,7 @@ describe("share scope", () => {
       split: ["host", "pool"],
       narrow: ["host", "pool"],
       monitors: [],
+      lines: null,
     });
   });
 
