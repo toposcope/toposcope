@@ -7,6 +7,7 @@ A version section may carry one paragraph that starts **Before you upgrade:**: b
 ## Unreleased
 
 A share can read one monitor's results over a window: `GET /share/v1/monitors/ID/results` answers, a bar at a time, the worst result and the value read then, never a result's message or host. A search monitor now keeps each check's result and value with the push and HTTP(S) results, kept 30 days unless the retention says otherwise; Watch's lanes still draw ticks for push and HTTP(S) monitors only. An admin console can draw an alert's value over the day. Its history starts at the upgrade.
+
 `GET /share/v1/monitors` reads the window its `from` and `to` name: it read the last 24 hours whatever they said.
 
 ## 0.15.15
