@@ -989,6 +989,10 @@ The open call goes out on the pass that opens it. While open, a reminder goes ou
 
 An open stretch can be acknowledged (sheet 50g): `monitor_stretches.acked_at` and `acked_by` (an actor ref, as `created_by` is) are set on the open stretch, and the first acknowledgement stands. `passCalls` sends no reminder while `acked_at` is set; the resolved call goes as before. Because it lives on the stretch, it clears when the stretch resolves or closes by edit, and the next open starts unacknowledged.
 
+A search monitor with a `note` keeps what a stretch was about in `monitor_stretches.about`: on the pass that opens it (not fewer than), `readAbout` runs `topValues` for each noted key over the saved search's own window and `q` (with the running version filled in), 10 a key, and `capAbout` drops empty values and values over 200 characters. A read that fails opens the stretch with none.
+
+The calls read it from the stretch: `topAbout` picks the first noted key's top value for Slack's words and `{{about}}`, and a JSON call carries the list as `about`. A share reads it through `aboutUnderScope`: keys outside the share's `lines.about` are dropped, values go through `maskLine`, and a share without `lines` gets no `about`. Link snapshots do not carry it.
+
 ### Call status fields
 
 - `last_attempt_at` is the last cron processing that was a refuse, an eval error, or a POST.
@@ -1119,6 +1123,7 @@ After each pass, with `TOPOSCOPE_WATCHDOG_URL` set (#179, `src/alerts/watchdog.t
 | `remind_every` | `off` \| `window` \| `1h` \| `4h` \| `24h`; a new one defaults to `4h` |
 | `resolved_body` | A text or JSON body's resolved call; refused for `first_seen` |
 | `opens_when` | `at_least` \| `fewer_than` (#176), default `at_least`; search monitors only |
+| `note` | Up to 4 attribute keys (a list or a comma-separated string), stored as JSON in `alert_rules.note`; `threshold` only; `message`, `body` and `msg` refused; `[]` or null clears it |
 | `enabled` | `PUT` only; `false` pauses |
 
 Each rule also carries `source` (`search` for `threshold`, `fingerprints` for `first_seen`), `state` (`ok` | `open`), `enabled`, and its last result (`last_result`, `last_value`, `last_result_at`). A search monitor also carries `cant_tell`: why a fewer-than monitor stayed shut on its last pass, `{ kind: "starting", at, until }` or `{ kind: "held", at, sources: [{ name, state }] }`, else null. Fewer than on a `{avg|min|max|sum|p99}:key` agg, or on a saved search with a fixed `from`/`to`, is 400 with the reason.
@@ -1167,7 +1172,7 @@ A script or an agent can declare a monitor with one of these bodies. What is lef
 
 | Source | Body |
 | --- | --- |
-| `search`, `fingerprints` | `saved_search_id` \| `saved_search` (a unique name), `threshold`, `webhook_url`, `opens_when?`, `body_kind?`, `body_template?`, `resolved_body?`, `remind_every?` |
+| `search`, `fingerprints` | `saved_search_id` \| `saved_search` (a unique name), `threshold`, `webhook_url`, `opens_when?`, `body_kind?`, `body_template?`, `resolved_body?`, `remind_every?`, `note?` |
 | `push` | `every?`, `grace?`, `webhook_url?` (null: the default), `remind_every?`, `key?` (a random UUID the editor minted; a new one replaces the old) |
 | `http` | `url`, `method?`, `body?`, `headers?`, `every?`, `conditions?` (text, one a line, or a list), `fail_after?`, `webhook_url?` (null: the default), `body_kind?`, `body_template?`, `resolved_body?`, `remind_every?` |
 | `tcp`, `cert` | `target` (host:port), `starttls?` (`"smtp"` \| `"imap"` \| `"pop3"`, cert only; null: TLS from the first byte), `every?`, `conditions?`, `fail_after?`, `webhook_url?`, `body_kind?`, `body_template?`, `resolved_body?`, `remind_every?` |

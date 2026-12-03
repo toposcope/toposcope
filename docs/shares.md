@@ -202,6 +202,7 @@ It answers each monitor by name:
 | `open_since` | When its open stretch opened; `null` while it is ok. |
 | `stretches` | The stretches open at any time in the window, oldest first. `closed_by` is `ok`, or `edit` when what it reads was changed or it was paused. |
 | `host` | The host it checks, where it names one. |
+| `stretches[].about` | What a stretch was about when it opened, as `[{"key", "value", "count"}]`: the monitor's [noted values](monitors.md#note-which-values-it-opened-on) whose key the share's `lines.about` holds, masked as [lines](#lines) are. A share without `lines` gets no `about`. |
 
 The window is `range=` (24 hours unless said) or `from` and `to`, inside the share's [limits](#limits). A share whose scope names no monitors answers `404`.
 

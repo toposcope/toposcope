@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MonitorStretch } from "../alerts/monitor-store";
 import type { AlertRule } from "../control/alerts";
-import { monitorsUnderScope } from "./monitors";
+import { aboutUnderScope, monitorsUnderScope } from "./monitors";
 import { parseShareScope, type ShareScope } from "./scope";
 
 function scope(monitors: string[]): ShareScope {
@@ -100,5 +100,50 @@ describe("a share's monitors (GET /share/v1/monitors)", () => {
     expect(monitorsUnderScope(scope(["*"]), rules, stretches, openSince)).toHaveLength(3);
     const metricsOnly = parseShareScope({ metric_names: ["cpu"] }) as ShareScope;
     expect(monitorsUnderScope(metricsOnly, rules, stretches, openSince)).toEqual([]);
+  });
+});
+
+describe("what a share's stretches were about", () => {
+  const noted = (monitorId: string, opened: string) => ({
+    ...stretch(monitorId, opened, null),
+    about: [
+      { key: "tenant", value: "t-7", count: 4 },
+      { key: "client_ip", value: "10.0.0.7", count: 3 },
+      { key: "user_email", value: "ana@example.com", count: 2 },
+      { key: "pod", value: "web-3", count: 5 },
+    ],
+  });
+  const withLines = (about: string[]): ShareScope => {
+    const parsed = parseShareScope({ monitors: ["api"], logs: "service:api", lines: { about, fields: [] } });
+    if ("error" in parsed) {
+      throw new Error(parsed.error);
+    }
+    return parsed;
+  };
+
+  test("only keys the share's lines.about holds; the rest are dropped", () => {
+    expect(aboutUnderScope(withLines(["tenant", "pod"]), noted("m1", "2026-12-01T11:30:00Z").about)).toEqual([
+      { key: "tenant", value: "t-7", count: 4 },
+      { key: "pod", value: "web-3", count: 5 },
+    ]);
+    expect(aboutUnderScope(withLines(["host"]), noted("m1", "2026-12-01T11:30:00Z").about)).toEqual([]);
+  });
+
+  test("values are masked as lines are: IPs cut to their network, emails masked", () => {
+    expect(aboutUnderScope(withLines(["client_ip", "user_email"]), noted("m1", "2026-12-01T11:30:00Z").about)).toEqual([
+      { key: "client_ip", value: "10.0.0.0/24", count: 3 },
+      { key: "user_email", value: "[email]", count: 2 },
+    ]);
+  });
+
+  test("a share without lines gets no about", () => {
+    const read = monitorsUnderScope(scope(["api"]), rules, [noted("m1", "2026-12-01T11:30:00Z")], openSince);
+    expect(read[0]!.stretches[0]).not.toHaveProperty("about");
+    expect(JSON.stringify(read)).not.toContain("t-7");
+  });
+
+  test("a share with lines gets about on each stretch, filtered", () => {
+    const read = monitorsUnderScope(withLines(["tenant"]), rules, [noted("m1", "2026-12-01T11:30:00Z"), stretch("m1", "2026-12-01T10:00:00Z", "2026-12-01T10:20:00Z")], openSince);
+    expect(read[0]!.stretches.map((s) => s.about)).toEqual([[], [{ key: "tenant", value: "t-7", count: 4 }]]);
   });
 });

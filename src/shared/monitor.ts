@@ -169,3 +169,107 @@ export function opensWhenWords(opensWhen: OpensWhen, series: string | null, thre
   return `${series ? `${series} ` : ""}${opensWhen === "fewer_than" ? "fewer than" : "at least"} ${n}`;
 }
 
+
+/** The most keys a monitor notes the values of. */
+export const maxNoteKeys = 4;
+/** The most values kept a noted key when a stretch opens. */
+export const aboutPerKey = 10;
+/** A value longer than this is not kept: a noted key names a record, not a message. */
+export const maxAboutValueLength = 200;
+/** Keys whose values are text, never a record's name: a monitor does not note them. */
+const unnotedKeys = new Set(["message", "body", "msg"]);
+
+/** One value a stretch was about when it opened, and how many matched rows carried it. */
+export type StretchAbout = { key: string; value: string; count: number };
+
+/**
+ * A monitor's `note` from a create or update: up to 4 attribute keys whose top values a stretch
+ * keeps when it opens. A list or a comma-separated string; empty is none.
+ */
+export function parseNote(raw: unknown): string[] | { error: string } {
+  if (raw === undefined || raw === null) {
+    return [];
+  }
+  const items = typeof raw === "string" ? raw.split(/[\s,]+/) : Array.isArray(raw) ? raw : null;
+  if (!items) {
+    return { error: "note is a list of keys" };
+  }
+  const keys: string[] = [];
+  for (const item of items) {
+    if (typeof item !== "string") {
+      return { error: "note is a list of keys" };
+    }
+    const key = item.trim();
+    if (key === "") {
+      continue;
+    }
+    if (!/^[a-zA-Z_][a-zA-Z0-9_.]*$/.test(key) || key.length > 64) {
+      return { error: `note: "${item}" is not a key` };
+    }
+    if (unnotedKeys.has(key.toLowerCase())) {
+      return { error: `note: ${key} is text, not a value a line is about` };
+    }
+    if (!keys.includes(key)) {
+      keys.push(key);
+    }
+  }
+  if (keys.length > maxNoteKeys) {
+    return { error: `note holds at most ${maxNoteKeys} keys` };
+  }
+  return keys;
+}
+
+/** A stored note: a JSON list, or none. */
+export function parseStoredNote(raw: string | null | undefined): string[] {
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed = parseNote(JSON.parse(raw));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A stretch's stored `about`: a JSON list of {key, value, count}, or none. */
+export function parseStoredAbout(raw: string | null | undefined): StretchAbout[] {
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter(
+      (a): a is StretchAbout =>
+        !!a && typeof a === "object" && typeof a.key === "string" && typeof a.value === "string" && typeof a.count === "number",
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * What a stretch keeps of one noted key's top values: at most 10, each an exact value no longer
+ * than 200 characters, most rows first.
+ */
+export function capAbout(key: string, values: Array<{ value: string; count: number }>): StretchAbout[] {
+  return values
+    .filter((v) => v.value !== "" && v.value.length <= maxAboutValueLength && v.count > 0)
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+    .slice(0, aboutPerKey)
+    .map((v) => ({ key, value: v.value, count: v.count }));
+}
+
+/** "box lat-burst-3": the top value of the first noted key that has one, for a call's words. */
+export function topAbout(about: StretchAbout[], note: string[] = []): StretchAbout | null {
+  for (const key of note) {
+    const top = about.find((a) => a.key === key);
+    if (top) {
+      return top;
+    }
+  }
+  return about[0] ?? null;
+}

@@ -55,6 +55,10 @@ beforeAll(async () => {
     await go("list", "/api/alert-rules");
     await go("update", "/api/alert-rules/" + made.id, "PUT", { threshold: 60, remind_every: "1h" });
     await go("badRemind", "/api/alert-rules/" + made.id, "PUT", { remind_every: "2h" });
+    await go("note", "/api/alert-rules/" + made.id, "PUT", { note: ["pod", "tenant"] });
+    await go("noteKept", "/api/alert-rules/" + made.id, "PUT", { threshold: 61 });
+    await go("badNote", "/api/alert-rules/" + made.id, "PUT", { note: ["a", "b", "c", "d", "e"] });
+    await go("noteCleared", "/api/alert-rules/" + made.id, "PUT", { note: [] });
     await go("pause", "/api/alert-rules/" + made.id, "PUT", { enabled: false });
     await go("resume", "/api/alert-rules/" + made.id, "PUT", { enabled: true });
     await go("declare", "/api/monitors/ci-box%20went%20quiet", "PUT", { source: "search", saved_search: "api errors search", threshold: 1, webhook_url: hook });
@@ -195,6 +199,15 @@ describe("/api/alert-rules still answers as it did (#175)", () => {
     expect(r.badRemind!.body.error).toBe("remind_every must be off, window, 1h, 4h or 24h");
     expect(r.pause!.body.enabled).toBe(0);
     expect(r.resume!.body.enabled).toBe(1);
+  });
+
+  test("note: up to 4 keys, kept on an update that leaves it out, [] clears it; none by default", () => {
+    expect(r.create!.body.note).toEqual([]);
+    expect(r.note!.status).toBe(200);
+    expect(r.note!.body.note).toEqual(["pod", "tenant"]);
+    expect(r.noteKept!.body.note).toEqual(["pod", "tenant"]);
+    expect(r.badNote).toMatchObject({ status: 400, body: { error: "note holds at most 4 keys" } });
+    expect(r.noteCleared!.body.note).toEqual([]);
   });
 
   test("a saved search a monitor reads still cannot be deleted", () => {

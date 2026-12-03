@@ -4,7 +4,7 @@ import {
   fillAlertBody,
   type AlertBodyKind,
 } from "../shared/alert-body";
-import type { OpensWhen } from "../shared/monitor";
+import type { OpensWhen, StretchAbout } from "../shared/monitor";
 
 export const silenceForIds = ["1h", "4h", "24h"] as const;
 export type SilenceForId = (typeof silenceForIds)[number];
@@ -100,8 +100,14 @@ export function alertWebhookBody(args: {
   link?: string | null;
   /** A monitor's call; without one the body is 0.5's. */
   call?: StretchCall | null;
+  /** Its noted keys' top values when it opened; the first names it in Slack's words. */
+  about?: StretchAbout[];
+  /** The top one, "box lat-burst-3". */
+  top?: StretchAbout | null;
 }): unknown {
   const series = seriesLabel(args.agg);
+  const about = args.about ?? [];
+  const top = args.top ?? null;
   const call = args.call ?? null;
   if (isSlackIncomingUrl(args.url)) {
     const open = args.link ? `\n<${args.link}|Open in Toposcope>` : "";
@@ -115,10 +121,12 @@ export function alertWebhookBody(args: {
         : call?.state === "reminder"
           ? `still open · ${call.duration}`
           : "fired";
+    const named = top ? `: ${aboutWords(top)}` : "";
     const text =
       call?.state === "resolved" || call?.state === "reminder"
-        ? `Toposcope: ${args.alert.name} ${headline} — ${reading}`
-        : `Toposcope: ${args.alert.name} — ${reading}`;
+        ? `Toposcope: ${args.alert.name}${named} ${headline} — ${reading}`
+        : `Toposcope: ${args.alert.name}${named} — ${reading}`;
+    const aboutLine = top ? `\n${aboutWords(top)} · ${top.count} ${top.count === 1 ? "line" : "lines"}` : "";
     return {
       text,
       blocks: [
@@ -126,7 +134,7 @@ export function alertWebhookBody(args: {
           type: "section",
           text: {
             type: "mrkdwn",
-            text: `*${args.alert.name}* ${headline}\n\`${args.query || "*"}\`\n*${series}* ${args.value} ${sign} ${args.alert.threshold}${open}`,
+            text: `*${args.alert.name}* ${headline}\n\`${args.query || "*"}\`\n*${series}* ${args.value} ${sign} ${args.alert.threshold}${aboutLine}${open}`,
           },
         },
       ],
@@ -141,7 +149,13 @@ export function alertWebhookBody(args: {
     fired_at: args.firedAt,
     ...(call ? { state: call.state, opened_at: call.openedAt, resolved_at: call.resolvedAt } : {}),
     ...(args.link ? { link: args.link } : {}),
+    ...(about.length > 0 ? { about } : {}),
   };
+}
+
+/** "box lat-burst-3": a noted key and its value, as a call names it. */
+export function aboutWords(a: StretchAbout): string {
+  return `${a.key} ${a.value}`;
 }
 
 /**
@@ -443,6 +457,8 @@ export function thresholdFillValues(args: {
   call?: StretchCall | null;
   /** The result that opened it. */
   message?: string;
+  /** The top noted value when it opened. */
+  top?: StretchAbout | null;
 }): Record<string, string> {
   return {
     "alert.name": args.name,
@@ -457,6 +473,7 @@ export function thresholdFillValues(args: {
     resolved_at: args.call?.resolvedAt ?? "",
     duration: args.call?.duration ?? "0s",
     message: args.message ?? "",
+    about: args.top ? aboutWords(args.top) : "",
   };
 }
 

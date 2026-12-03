@@ -6,6 +6,8 @@ A version section may carry one paragraph that starts **Before you upgrade:**: b
 
 ## Unreleased
 
+A saved-search monitor can note up to 4 attribute keys (`note`, set through the monitors API). When it opens, its stretch keeps the top 10 values of each noted key among the rows that opened it, with their counts, and the open call names the top one: `Checkout waits: pod web-3`. A JSON call carries the list as `about`, a body of its own can use `{{about}}`, and a share's `GET /share/v1/monitors` gives each stretch `about` for the keys its `lines.about` holds, masked as lines are. A monitor notes nothing until `note` is set, so existing monitors call as before.
+
 ## 0.15.15
 
 A share can read log lines about one record: its scope's new `lines` names the keys a read names its record by (`sandbox_id`, `box`) and the attributes each row keeps. `GET /share/v1/lines?about=sandbox_id:sbx_1` answers the rows inside the share's `logs` that carry that id, newest first and paged, with every other attribute left out, IP addresses cut to their /24 or /48 and email addresses masked. An admin console can show the lines about what an operator opened without holding a token that reads every row. A share made before reads no lines. The share dialog keeps `lines` on an edit and does not edit it yet.

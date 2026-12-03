@@ -4,6 +4,8 @@ import { allAlertRules, type AlertRule } from "../control/alerts";
 import { refuseShareRead, shareReadDone } from "./read";
 import { windowWithin } from "./limits";
 import { monitorAllowed, type ShareScope } from "./scope";
+import { maskLine } from "./lines";
+import type { StretchAbout } from "../shared/monitor";
 
 /**
  * What a share reads of one monitor: who it is, its state and its stretches. Never its query,
@@ -32,8 +34,27 @@ export type ShareMonitor = {
     open_value: number | null;
     open_count: number | null;
     last_value: number | null;
+    /**
+     * What it was about when it opened: the noted values whose key the share's `lines.about`
+     * holds, masked as lines are. Left out when the share reads no lines.
+     */
+    about?: StretchAbout[];
   }>;
 };
+
+/**
+ * A stretch's noted values as a share may read them: only keys its `lines.about` holds, each value
+ * masked as a line is. Null when the share reads no lines: then it reads none.
+ */
+export function aboutUnderScope(scope: ShareScope, about: StretchAbout[]): StretchAbout[] | null {
+  if (!scope.lines) {
+    return null;
+  }
+  const allowed = new Set(scope.lines.about.map((k) => k.toLowerCase()));
+  return about
+    .filter((a) => allowed.has(a.key.toLowerCase()))
+    .map((a) => ({ key: a.key, value: maskLine(a.value), count: a.count }));
+}
 
 const iso = (ms: number | null): string | null => (ms === null ? null : new Date(ms).toISOString());
 
@@ -65,14 +86,18 @@ export function monitorsUnderScope(
         last_result: rule.last_result,
         last_value: rule.last_value,
         last_result_at: iso(rule.last_result_at),
-        stretches: own.map((s) => ({
-          opened_at: iso(s.opened_at)!,
-          resolved_at: iso(s.resolved_at),
-          closed_by: s.closed_by,
-          open_value: s.open_value,
-          open_count: s.open_count,
-          last_value: s.last_value,
-        })),
+        stretches: own.map((s) => {
+          const about = aboutUnderScope(scope, s.about ?? []);
+          return {
+            opened_at: iso(s.opened_at)!,
+            resolved_at: iso(s.resolved_at),
+            closed_by: s.closed_by,
+            open_value: s.open_value,
+            open_count: s.open_count,
+            last_value: s.last_value,
+            ...(about ? { about } : {}),
+          };
+        }),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

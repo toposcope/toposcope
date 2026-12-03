@@ -130,6 +130,8 @@ export function migrateControlDb(db: Database): void {
   // service; one made before 0.10 has none and is removed below.
   addColumnIfMissing(db, "alert_rules", "service", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "alert_rules", "host", "TEXT NOT NULL DEFAULT ''");
+  // Keys whose top values a stretch keeps when it opens: a JSON list, null for none.
+  addColumnIfMissing(db, "alert_rules", "note", "TEXT");
   db.run("CREATE UNIQUE INDEX IF NOT EXISTS alert_rules_ping_key ON alert_rules (ping_key) WHERE ping_key IS NOT NULL");
   // A monitor's results for Watch's ticks (#177, #178), shared by the sources that have results: one row
   // a monitor a minute, the worst of the minute winning (fail > warn > ok, of equals the later), for
@@ -180,6 +182,8 @@ export function migrateControlDb(db: Database): void {
   // Acknowledged (sheet 50g): who and when, on the open stretch only; no reminders while set.
   addColumnIfMissing(db, "monitor_stretches", "acked_at", "INTEGER");
   addColumnIfMissing(db, "monitor_stretches", "acked_by", "TEXT");
+  // The noted keys' top values among the rows that opened it: a JSON list of {key, value, count}.
+  addColumnIfMissing(db, "monitor_stretches", "about", "TEXT");
   db.run(`
     CREATE TABLE IF NOT EXISTS monitor_calls (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
