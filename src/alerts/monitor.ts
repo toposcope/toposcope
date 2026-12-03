@@ -42,6 +42,12 @@ export type SearchMonitorDeps = CallDeps & {
    * once, when a stretch opens. Without it, a stretch keeps none.
    */
   about?: (saved: SavedSearch, keys: string[]) => Promise<StretchAbout[]>;
+  /**
+   * Keeps the pass's result and value in `monitor_results`, as push and HTTP(S) results are, so
+   * that a share can read a monitor's value over time (`GET /share/v1/monitors/:id/results`).
+   * After the monitor's own state: a failed write must not hold back an open or a call.
+   */
+  keepResult?: (pass: { monitor_id: string; at: number; result: MonitorResult; value: number | null }) => Promise<void>;
 };
 
 /** Where a monitor's calls go: its own webhook, else the default from Settings, else nowhere. */
@@ -161,6 +167,7 @@ export async function passSearchMonitor(
     }
     if (result) {
       recordMove(rule.id, result, reading, now, db);
+      await deps.keepResult?.({ monitor_id: rule.id, at: now, result, value: reading.value ?? null });
     }
   }
   if (cantTell || rule.cant_tell) {

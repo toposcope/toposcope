@@ -6,6 +6,8 @@ A version section may carry one paragraph that starts **Before you upgrade:**: b
 
 ## Unreleased
 
+A share can read one monitor's results over a window: `GET /share/v1/monitors/ID/results` answers, a bar at a time, the worst result and the value read then, never a result's message or host. A search monitor now keeps each check's result and value with the push and HTTP(S) results, kept 30 days unless the retention says otherwise; Watch's lanes still draw ticks for push and HTTP(S) monitors only. An admin console can draw an alert's value over the day. Its history starts at the upgrade.
+
 A saved-search monitor can note up to 4 attribute keys (`note`, set through the monitors API). When it opens, its stretch keeps the top 10 values of each noted key among the rows that opened it, with their counts, and the open call names the top one: `Checkout waits: pod web-3`. A JSON call carries the list as `about`, a body of its own can use `{{about}}`, and a share's `GET /share/v1/monitors` gives each stretch `about` for the keys its `lines.about` holds, masked as lines are. A monitor notes nothing until `note` is set, so existing monitors call as before.
 
 ## 0.15.15

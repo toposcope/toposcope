@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MonitorStretch } from "../alerts/monitor-store";
 import type { AlertRule } from "../control/alerts";
-import { aboutUnderScope, monitorsUnderScope } from "./monitors";
+import { aboutUnderScope, monitorsUnderScope, passesOut } from "./monitors";
 import { parseShareScope, type ShareScope } from "./scope";
 
 function scope(monitors: string[]): ShareScope {
@@ -145,5 +145,12 @@ describe("what a share's stretches were about", () => {
   test("a share with lines gets about on each stretch, filtered", () => {
     const read = monitorsUnderScope(withLines(["tenant"]), rules, [noted("m1", "2026-12-01T11:30:00Z"), stretch("m1", "2026-12-01T10:00:00Z", "2026-12-01T10:20:00Z")], openSince);
     expect(read[0]!.stretches.map((s) => s.about)).toEqual([[], [{ key: "tenant", value: "t-7", count: 4 }]]);
+  });
+});
+
+describe("a share's monitor results (GET /share/v1/monitors/:id/results)", () => {
+  test("each pass is its time, its result and its value, and nothing else a result row holds", () => {
+    const passes = [{ at: at("2026-12-01T11:30:00Z"), result: "fail" as const, value: 3, message: "host 10.0.0.7", host: "ovh-01" }];
+    expect(passesOut(passes)).toEqual([{ at: "2026-12-01T11:30:00.000Z", result: "fail", value: 3 }]);
   });
 });

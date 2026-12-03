@@ -163,6 +163,7 @@ curl -H "Authorization: Bearer $TOPOSCOPE_SHARE" \
 | `GET /share/v1/names` | The metric names the share can read in the window, with kind and unit, and the values of its split and narrow keys. |
 | `GET /share/v1/latest?metric=&by=&lookback=` | The newest point of each value of a label: see [Latest value per label](#latest-value-per-label). |
 | `GET /share/v1/monitors?range=24h` | The scope's monitors and their stretches in the window: see [Monitors](#monitors). |
+| `GET /share/v1/monitors/ID/results?range=24h` | One monitor's results and values over the window: see [A monitor's results](#a-monitors-results). |
 | `GET /share/v1/lines?about=sandbox_id:sbx_1&range=1h` | The scope's log rows about one record, newest first: see [Lines](#lines). |
 
 ### Monitors
@@ -205,6 +206,38 @@ It answers each monitor by name:
 | `stretches[].about` | What a stretch was about when it opened, as `[{"key", "value", "count"}]`: the monitor's [noted values](monitors.md#note-which-values-it-opened-on) whose key the share's `lines.about` holds, masked as [lines](#lines) are. A share without `lines` gets no `about`. |
 
 The window is `range=` (24 hours unless said) or `from` and `to`, inside the share's [limits](#limits). A share whose scope names no monitors answers `404`.
+
+### A monitor's results
+
+An admin console draws an alert's value over the day beside its stretches. `results` gives one monitor's checks over the window, by the `id` that `monitors` answers.
+
+This call reads a monitor's results over the last 24 hours:
+
+```bash
+curl -H "Authorization: Bearer $TOPOSCOPE_SHARE" \
+  'https://logs.example.com/share/v1/monitors/8f2c…/results?range=24h'
+```
+
+It answers one result a bar:
+
+```json
+{
+  "id": "8f2c…", "name": "Box not answering",
+  "from": "2026-11-30T12:00:00.000Z", "to": "2026-12-01T12:00:00.000Z", "step_ms": 300000,
+  "passes": [
+    { "at": "2026-12-01T11:30:00.000Z", "result": "fail", "value": 3 },
+    { "at": "2026-12-01T11:35:00.000Z", "result": "fail", "value": 2 }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `step_ms` | How wide a bar is: as a series read cuts the window, never finer than the share's `min_step`. `step=` asks for a wider one. |
+| `passes` | One a bar that has any, oldest first: the worst result in the bar, and the value it read then. A bar with none is left out. |
+| `value` | What the monitor read: a search monitor's count or measure; `null` for an HTTP(S) check, and for a push result that sent none. |
+
+Results are kept as long as monitor results are, 30 days unless the retention says otherwise. A monitor the scope may not read answers `404`, as one there is not.
 
 ### Lines
 
