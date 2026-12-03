@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MonitorStretch } from "../alerts/monitor-store";
 import type { AlertRule } from "../control/alerts";
-import { monitorsUnderScope } from "./monitors";
+import { monitorsUnderScope, passesOut } from "./monitors";
 import { parseShareScope, type ShareScope } from "./scope";
 
 function scope(monitors: string[]): ShareScope {
@@ -100,5 +100,12 @@ describe("a share's monitors (GET /share/v1/monitors)", () => {
     expect(monitorsUnderScope(scope(["*"]), rules, stretches, openSince)).toHaveLength(3);
     const metricsOnly = parseShareScope({ metric_names: ["cpu"] }) as ShareScope;
     expect(monitorsUnderScope(metricsOnly, rules, stretches, openSince)).toEqual([]);
+  });
+});
+
+describe("a share's monitor results (GET /share/v1/monitors/:id/results)", () => {
+  test("each pass is its time, its result and its value, and nothing else a result row holds", () => {
+    const passes = [{ at: at("2026-12-01T11:30:00Z"), result: "fail" as const, value: 3, message: "host 10.0.0.7", host: "ovh-01" }];
+    expect(passesOut(passes)).toEqual([{ at: "2026-12-01T11:30:00.000Z", result: "fail", value: 3 }]);
   });
 });

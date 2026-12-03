@@ -6,6 +6,8 @@ A version section may carry one paragraph that starts **Before you upgrade:**: b
 
 ## Unreleased
 
+A share can read one monitor's results over a window: `GET /share/v1/monitors/ID/results` answers, a bar at a time, the worst result and the value read then, never a result's message or host. A search monitor now keeps each check's result and value with the push and HTTP(S) results, kept 30 days unless the retention says otherwise; Watch's lanes still draw ticks for push and HTTP(S) monitors only. An admin console can draw an alert's value over the day. Its history starts at the upgrade.
+
 ## 0.15.15
 
 A share can read log lines about one record: its scope's new `lines` names the keys a read names its record by (`sandbox_id`, `box`) and the attributes each row keeps. `GET /share/v1/lines?about=sandbox_id:sbx_1` answers the rows inside the share's `logs` that carry that id, newest first and paged, with every other attribute left out, IP addresses cut to their /24 or /48 and email addresses masked. An admin console can show the lines about what an operator opened without holding a token that reads every row. A share made before reads no lines. The share dialog keeps `lines` on an edit and does not edit it yet.
