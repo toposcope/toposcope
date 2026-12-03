@@ -10,6 +10,7 @@ import type { WebhookOutcome } from "./delivery";
 import { passSearchMonitor, type SearchMonitorDeps } from "./monitor";
 import { monitorHistory, openStretch } from "./monitor-store";
 import { alertWebhookBody, type WebhookPayload } from "./payload";
+import { nameOpens } from "./preview";
 
 const minute = 60_000;
 const t0 = Date.parse("2026-12-03T10:00:00.000Z");
@@ -114,6 +115,7 @@ describe("a monitor notes which values it opened on", () => {
     await m.at(0, 9);
     expect(m.asked).toEqual([]);
     expect(monitorHistory("mon-1", 1, db)[0]!.about).toEqual([]);
+    expect(monitorHistory("mon-1", 1, db)[0]!.about_failed).toBe(false);
     expect(m.sent[0]).not.toHaveProperty("about");
   });
 
@@ -146,6 +148,7 @@ describe("a monitor notes which values it opened on", () => {
       },
     });
     expect(openStretch("mon-1", db)!.about).toEqual([]);
+    expect(openStretch("mon-1", db)!.about_failed).toBe(true);
     expect(sent).toHaveLength(1);
   });
 });
@@ -206,5 +209,30 @@ describe("note", () => {
       about: [{ key: "pod", value: "web-3", count: 5 }],
     }) as { text: string };
     expect(body.text).toStartWith("Toposcope: Checkout waits: pod web-3 — ");
+  });
+});
+
+describe("the preview names what each would-be open was about", () => {
+  test("the last 3 opens each name the key's top value in the bar that opened them; older ones none", async () => {
+    const step = 5 * minute;
+    const opens = [0, 1, 2, 3].map((i) => ({ from: new Date(t0 + i * 10 * step).toISOString(), to: null as string | null }));
+    const asked: Array<{ filters: SearchFilters; key: string; limit?: number }> = [];
+    const top = async (filters: SearchFilters, key: string, limit?: number): Promise<FacetValue[]> => {
+      asked.push({ filters, key, limit });
+      return filters.from === opens[2]!.from ? [] : [{ v: "web-3", n: 7 }];
+    };
+    await nameOpens(opens, "pod", "service:checkout", step, top);
+    expect(asked.map((a) => a.filters)).toEqual(
+      opens.slice(1).map((o) => ({ q: "service:checkout", from: o.from, to: new Date(Date.parse(o.from) + step).toISOString() })),
+    );
+    expect(opens.map((o) => (o as { about?: unknown }).about)).toEqual([undefined, { key: "pod", value: "web-3", count: 7 }, null, { key: "pod", value: "web-3", count: 7 }]);
+  });
+
+  test("no note names nothing", async () => {
+    const opens = [{ from: new Date(t0).toISOString(), to: null }];
+    await nameOpens(opens, undefined, "", minute, async () => {
+      throw new Error("not read");
+    });
+    expect(opens[0]).not.toHaveProperty("about");
   });
 });

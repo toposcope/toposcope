@@ -184,6 +184,8 @@ export function migrateControlDb(db: Database): void {
   addColumnIfMissing(db, "monitor_stretches", "acked_by", "TEXT");
   // The noted keys' top values among the rows that opened it: a JSON list of {key, value, count}.
   addColumnIfMissing(db, "monitor_stretches", "about", "TEXT");
+  // 1 when the noted values could not be read as it opened: Watch says so instead of "no line carried".
+  addColumnIfMissing(db, "monitor_stretches", "about_failed", "INTEGER NOT NULL DEFAULT 0");
   db.run(`
     CREATE TABLE IF NOT EXISTS monitor_calls (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

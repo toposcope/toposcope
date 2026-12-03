@@ -37,9 +37,11 @@ A saved-search monitor can **note** up to 4 attribute keys, such as `tenant`, `p
 - The values are read once, when it opens, and kept with that stretch. Reminders and the resolved call repeat them.
 - Only exact values of the noted keys are kept. `message` and `body` cannot be noted, and a value longer than 200 characters is left out.
 - A fewer-than monitor matched too few rows to be about anything, so its stretches keep none.
-- A monitor notes nothing until you set `note`; a new one notes nothing.
+- A monitor notes nothing until you set it; a new one notes nothing.
 
-To set it, add `note` to the body when you [declare the monitor](#declare-a-monitor-from-a-script). This body notes two keys; `"note": []` stops noting:
+In Watch, set it in **Note** on **Watch this** or in a monitor's editor: pick from the keys the hunt's rows carry, or type one and press ↵. While a monitor is open, its row shows its top value (`pod web-3 8`), and its side panel lists every value it kept under **opened on**. A value there adds `key:value` to the hunt. **Watch this** also names the top value beside each time it would have opened.
+
+From a script, add `note` to the body when you [declare the monitor](#declare-a-monitor-from-a-script). This body notes two keys; `"note": []` stops noting:
 
 ```json
 {"source": "search", "service": "checkout", "saved_search": "checkout waits", "threshold": 5, "webhook_url": "https://ntfy.sh/my-topic", "note": ["pod", "tenant"]}

@@ -871,6 +871,7 @@ Query:
 | `threshold` | string |  | The value it opens at, a positive number. |
 | `window` | string |  | 5m (the default), 15m or 1h. |
 | `measure` | string |  | series (the default), or share of all rows. |
+| `note` | string |  | Keys the monitor notes, comma-separated: the last 3 opens each name the first key's top value. |
 
 ### POST /api/monitors/preview
 

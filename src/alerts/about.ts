@@ -9,7 +9,7 @@ import { aboutPerKey, capAbout, type StretchAbout } from "../shared/monitor";
 export async function readAbout(
   saved: { query: string; range: string | null; from_ts: string | null; to_ts: string | null },
   keys: string[],
-  top: (filters: SearchFilters, key: string, limit?: number) => Promise<FacetValue[]> = topValues,
+  top: (filters: SearchFilters, key: string, limit?: number) => Promise<FacetValue[]> = (f, k, l) => topValues(f, k, l, true),
 ): Promise<StretchAbout[]> {
   const filters: SearchFilters = {
     q: saved.query,

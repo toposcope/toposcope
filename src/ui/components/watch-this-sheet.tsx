@@ -8,6 +8,10 @@ import { seriesLabel } from "../../query/agg";
 import type { OpensWhen } from "../../shared/monitor";
 import { callHost } from "../watch";
 import { Sheet } from "@/components/ui/sheet";
+import { NoteField } from "@/components/note-field";
+
+/** Sheet 53e: why a fewer-than monitor notes nothing. */
+export const noteOffFewer = "Fewer than opens on missing lines: there is nothing to note. Kept for at least.";
 
 /**
  * Watch this (#264, frame 26h): a sheet over the rows that makes a saved-search monitor from the
@@ -27,6 +31,8 @@ export type WatchThisInput = {
   service: string;
   /** The host it is about; may be empty. */
   host: string;
+  /** Keys whose top values each call names (sheet 53d); empty for none. */
+  note: string[];
 };
 
 /** api from `service:api level:error`: the service a hunt names, to start the monitor's from. */
@@ -86,6 +92,7 @@ export function WatchThisSheet(props: {
   const [busy, setBusy] = useState(false);
   const [service, setService] = useState(() => serviceOfQuery(props.q));
   const [host, setHost] = useState("");
+  const [note, setNote] = useState<string[]>([]);
   const seenServices = useSeenServices(true);
   const n = Number(threshold);
   const nOk = Number.isFinite(n) && n > 0;
@@ -115,6 +122,9 @@ export function WatchThisSheet(props: {
     const ac = new AbortController();
     const t = setTimeout(() => {
       const params = new URLSearchParams({ q: props.q, threshold: String(n), opens_when: opensWhen, window: win, measure });
+      if (note.length) {
+        params.set("note", note.join(","));
+      }
       if (props.agg && measure === "series") {
         params.set("agg", props.agg);
       }
@@ -127,7 +137,7 @@ export function WatchThisSheet(props: {
       clearTimeout(t);
       ac.abort();
     };
-  }, [props.q, props.agg, n, nOk, opensWhen, win, measure]);
+  }, [props.q, props.agg, n, nOk, opensWhen, win, measure, note]);
 
   const peak = useMemo(() => Math.max(nOk ? n * 1.25 : 1, ...(preview?.series.map((p) => p.v) ?? [1])), [preview, n, nOk]);
   const canSave = nOk && shownName.trim().length > 0 && ticked.length > 0 && serviceOk(service) && !busy;
@@ -149,7 +159,7 @@ export function WatchThisSheet(props: {
     }
     setBusy(true);
     try {
-      await props.onSave({ name: shownName.trim(), threshold: n, opensWhen, window: win, measure, webhookUrls: ticked, service: service.trim(), host: host.trim() });
+      await props.onSave({ name: shownName.trim(), threshold: n, opensWhen, window: win, measure, webhookUrls: ticked, service: service.trim(), host: host.trim(), note });
     } catch {
       // the caller said why
     } finally {
@@ -175,7 +185,7 @@ export function WatchThisSheet(props: {
 
   const lineY = 120 - Math.min(120, Math.round(((nOk ? n : 0) / peak) * 120));
   return (
-    <Sheet side="bottom" label="Watch this" onClose={props.onCancel} className="grid h-[470px] grid-cols-[minmax(0,1fr)_420px] gap-7 px-7 py-6">
+    <Sheet side="bottom" label="Watch this" onClose={props.onCancel} className="grid h-[540px] grid-cols-[minmax(0,1fr)_420px] gap-7 px-7 py-6">
       <form
         className="flex min-w-0 flex-col gap-4"
         onSubmit={(e) => {
@@ -245,6 +255,13 @@ export function WatchThisSheet(props: {
             {props.savedName ? "The saved hunt's own window is the monitor's." : "Saving keeps this hunt as a saved hunt with that window."} Fewer than is for silence; a share of all rows holds however busy the instance is.
           </span>
         </div>
+        <NoteField
+          value={note}
+          onChange={setNote}
+          q={props.q}
+          range={props.savedRange && !fixed ? props.savedRange : win}
+          off={opensWhen === "fewer_than" ? noteOffFewer : null}
+        />
         <div className="flex flex-col gap-1.5">
           <span className="text-sm text-muted-foreground">Sends to</span>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -331,6 +348,12 @@ export function WatchThisSheet(props: {
           {(preview?.opens ?? []).slice(-3).reverse().map((o) => (
             <span key={o.from}>
               <span className={o.to ? "text-faint" : "text-danger-fg"}>●</span> {o.from.slice(11, 16)} → {o.to ? o.to.slice(11, 16) : "now"}
+              {o.about ? (
+                <span className="font-mono text-plate">
+                  {" "}
+                  · {o.about.key} {o.about.value}
+                </span>
+              ) : null}
             </span>
           ))}
         </div>

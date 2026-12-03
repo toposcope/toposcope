@@ -1,4 +1,4 @@
-import type { CantTell, MonitorSource, OpensWhen, RemindId } from "../shared/monitor";
+import type { CantTell, MonitorSource, OpensWhen, RemindId, StretchAbout } from "../shared/monitor";
 import type { HistogramReading } from "../shared/metric";
 import type { WidgetLayout } from "../shared/widgets";
 import type { BoardSlots } from "../shared/boards";
@@ -111,6 +111,8 @@ export type AlertLastMark = {
 };
 
 export type AlertRule = {
+  /** Keys whose top values a stretch keeps when it opens (sheet 53); empty for none. */
+  note?: string[];
   id: string;
   name: string;
   kind: AlertKind;
@@ -188,6 +190,10 @@ export type MonitorStretch = {
   /** Acknowledged while open (sheet 50g): when, and who as an actor ref. */
   acked_at?: number | null;
   acked_by?: string | null;
+  /** The noted keys' top values when it opened (sheet 53); empty when it notes none. */
+  about?: StretchAbout[];
+  /** The noted values could not be read when it opened. */
+  about_failed?: boolean;
   calls: MonitorCall[];
 };
 

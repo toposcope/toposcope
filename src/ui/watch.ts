@@ -2,7 +2,7 @@ import { seriesLabel } from "../query/agg";
 import { parseRangeMs } from "../query/relative";
 import { formatChangeMarkLabel, type ChangeMark } from "../shared/change-mark";
 import { formatCertShort, parseConditions } from "../shared/http-check";
-import { cantTellWords, laneColumns, opensWhenWords, type MonitorSource } from "../shared/monitor";
+import { cantTellWords, laneColumns, opensWhenWords, topAbout, type MonitorSource, type StretchAbout } from "../shared/monitor";
 import { isLate, isRunning, pushDueAt, pushOpensAt, type PushClock } from "../shared/push";
 import { clusterChangeMarks, clusterHasLaneLabel, clusterKinds, newestFirst, type MarkCluster } from "./change-marks";
 import { formatCompactCount } from "./count-format";
@@ -1198,4 +1198,33 @@ export function sourceDefinition(m: SourceMonitor, source: string): Array<{ labe
   }
   rows.push({ label: "State there", value: m.enabled === 0 ? "paused" : (m.state ?? "ok") });
   return rows;
+}
+
+/**
+ * Sheet 53a: what an open monitor opened on, for its row's tag: the first noted key's top value
+ * and how many lines carried it. Null when it is ok, or noted nothing, or found none.
+ */
+export function openedOnTag(monitor: Pick<MonitorView, "state" | "open" | "note">): StretchAbout | null {
+  if (monitor.state !== "open" || !monitor.open?.about?.length) {
+    return null;
+  }
+  return topAbout(monitor.open.about, monitor.note ?? []);
+}
+
+/** Sheet 53b: a stretch's noted values, one group a key in the note's order, with each key's total lines. */
+export function openedOnGroups(about: StretchAbout[], note: string[]): Array<{ key: string; values: StretchAbout[]; max: number }> {
+  const keys = [...note.filter((k) => about.some((a) => a.key === k)), ...about.map((a) => a.key).filter((k) => !note.includes(k))];
+  return [...new Set(keys)].map((key) => {
+    const values = about.filter((a) => a.key === key);
+    return { key, values, max: Math.max(...values.map((v) => v.count)) };
+  });
+}
+
+/** Sheet 53c: why a stretch of a noting monitor shows no values. */
+export function openedOnEmpty(stretch: Pick<MonitorStretch, "about_failed">, note: string[]): string {
+  if (stretch.about_failed) {
+    return "could not be read when it opened";
+  }
+  const keys = note.length <= 1 ? note.join("") : `${note.slice(0, -1).join(", ")} or ${note.at(-1)}`;
+  return `no line carried ${keys}`;
 }

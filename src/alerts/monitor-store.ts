@@ -46,20 +46,22 @@ export type MonitorStretch = {
   acked_by: string | null;
   /** The monitor's noted keys' top values among the rows that opened it; empty when it notes none. */
   about: StretchAbout[];
+  /** The noted values could not be read when it opened. */
+  about_failed: boolean;
 };
 
 export type StretchWithCalls = MonitorStretch & { calls: MonitorCall[] };
 
 /** What a pass read, or a pushed result said: a value and a count when it has them, and in words. */
-export type Reading = { value: number | null; count: number | null; message: string; about?: StretchAbout[] };
+export type Reading = { value: number | null; count: number | null; message: string; about?: StretchAbout[]; aboutFailed?: boolean };
 
 const STRETCH_COLS =
-  "id, monitor_id, opened_at, resolved_at, closed_by, open_value, open_count, open_message, last_value, last_count, last_at, called_at, open_call, resolved_call, due_at, acked_at, acked_by, about";
+  "id, monitor_id, opened_at, resolved_at, closed_by, open_value, open_count, open_message, last_value, last_count, last_at, called_at, open_call, resolved_call, due_at, acked_at, acked_by, about, about_failed";
 
-type StretchRow = Omit<MonitorStretch, "about"> & { about: string | null };
+type StretchRow = Omit<MonitorStretch, "about" | "about_failed"> & { about: string | null; about_failed: number | null };
 
 function mapStretch(row: StretchRow): MonitorStretch {
-  return { ...row, about: parseStoredAbout(row.about) };
+  return { ...row, about: parseStoredAbout(row.about), about_failed: row.about_failed === 1 };
 }
 
 function mapStretches(rows: StretchRow[]): MonitorStretch[] {
@@ -121,8 +123,8 @@ export function beginStretch(
   db.transaction(() => {
     db.query(
       `INSERT INTO monitor_stretches
-        (id, monitor_id, opened_at, open_value, open_count, open_message, last_value, last_count, last_at, due_at, about)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, monitor_id, opened_at, open_value, open_count, open_message, last_value, last_count, last_at, due_at, about, about_failed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       monitorId,
@@ -135,6 +137,7 @@ export function beginStretch(
       at,
       dueAt,
       reading.about && reading.about.length > 0 ? JSON.stringify(reading.about) : null,
+      reading.aboutFailed ? 1 : 0,
     );
     db.query("UPDATE alert_rules SET state = 'open' WHERE id = ?").run(monitorId);
     pruneStretches(monitorId, db);

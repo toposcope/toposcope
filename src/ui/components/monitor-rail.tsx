@@ -6,10 +6,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { maskKey } from "../../shared/push";
 import type { MonitorPage, MonitorView } from "@/types";
 import { Badge } from "@/components/watch-view";
-import { searchReading, callHost, cantTellNow, clockAt, lastLineWords, laneReadout, netConditionsLabel, netTargetLabel, opensWhen, readsQuiet, remindLabel, sourceOf } from "@/watch";
+import { openedOnEmpty, openedOnGroups, searchReading, callHost, cantTellNow, clockAt, lastLineWords, laneReadout, netConditionsLabel, netTargetLabel, opensWhen, readsQuiet, remindLabel, sourceOf } from "@/watch";
 import { railPanel } from "@/components/ui/side-panel";
 import { cn } from "@/lib/utils";
 import { formatDuration } from "../../shared/duration";
+import type { StretchAbout } from "../../shared/monitor";
 
 const btn2 = "flex h-7 items-center rounded-md border px-3 text-sm hover:bg-accent";
 
@@ -40,6 +41,41 @@ function lastReading(m: MonitorView): string {
     return "—";
   }
   return searchReading(m, m.last_value);
+}
+
+/**
+ * Sheet 53b/c: the values an open stretch was about, a group a key, each a button that adds
+ * `key:value` to the hunt; or why there are none.
+ */
+function OpenedOn({ about, failed, note, onPick }: { about: StretchAbout[]; failed: boolean; note: string[]; onPick?: (key: string, value: string) => void }) {
+  if (about.length === 0) {
+    return <span className="font-mono text-muted-foreground">{openedOnEmpty({ about_failed: failed }, note)}</span>;
+  }
+  return (
+    <span className="flex flex-col gap-1" data-opened-on-values="">
+      {openedOnGroups(about, note).map((g) => (
+        <span key={g.key} className="flex flex-col gap-0.5">
+          <span className="font-mono text-muted-foreground">{g.key}</span>
+          {g.values.map((v) => (
+            <button
+              key={v.value}
+              type="button"
+              title={`Add ${g.key}:${v.value} to this hunt`}
+              disabled={!onPick}
+              onClick={() => onPick?.(g.key, v.value)}
+              className="group grid grid-cols-[minmax(0,1fr)_34px] items-center gap-x-2 rounded-sm text-left font-mono enabled:hover:bg-white/[0.04]"
+            >
+              <span className="truncate group-enabled:group-hover:underline">{v.value}</span>
+              <span className="text-right text-faint">{v.count}</span>
+              <span className="col-span-2 h-0.5 bg-white/[0.06]">
+                <span className="block h-0.5 bg-plate/55" style={{ width: `${Math.round((v.count / g.max) * 100)}%` }} />
+              </span>
+            </button>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 /**
@@ -128,6 +164,7 @@ export function MonitorRail({
   onEdit,
   onPause,
   onSilence,
+  onPickValue,
 }: {
   monitor: MonitorView;
   nowMs: number;
@@ -135,6 +172,8 @@ export function MonitorRail({
   onEdit: () => void;
   onPause: (paused: boolean) => void;
   onSilence: (forId: "1h" | "4h" | "24h" | null) => void;
+  /** Sheet 53b: a noted value adds `key:value` to this hunt. */
+  onPickValue?: (key: string, value: string) => void;
 }) {
   const fingerprints = sourceOf(monitor) === "fingerprints";
   const push = sourceOf(monitor) === "push";
@@ -274,6 +313,16 @@ export function MonitorRail({
             <span className="font-mono">
               {clockAt(monitor.last_result_at, nowMs)} · {lastReading(monitor)}
             </span>
+          </Row>
+        ) : null}
+        {!fingerprints && !push && !http && !net && open && (monitor.note?.length || open.about?.length) ? (
+          <Row k="opened on">
+            <OpenedOn about={open.about ?? []} failed={open.about_failed ?? false} note={monitor.note ?? []} onPick={onPickValue} />
+          </Row>
+        ) : null}
+        {!fingerprints && !push && !http && !net && monitor.note?.length ? (
+          <Row k="notes">
+            <span className="font-mono">{monitor.note.join(", ")}</span>
           </Row>
         ) : null}
         {push ? null : (

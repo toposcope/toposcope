@@ -163,6 +163,7 @@ export async function passSearchMonitor(
         reading = { ...reading, about: await deps.about(saved, rule.note) };
       } catch (err) {
         console.warn(`monitor ${rule.id} could not read what it was about`, err);
+        reading = { ...reading, about: [], aboutFailed: true };
       }
     }
     if (result) {

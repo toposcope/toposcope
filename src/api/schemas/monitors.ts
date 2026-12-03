@@ -17,6 +17,7 @@ export const monitorPreviewQuery = v.object({
   threshold: optionalText("The value it opens at, a positive number."),
   window: optionalText("5m (the default), 15m or 1h."),
   measure: optionalText("series (the default), or share of all rows."),
+  note: optionalText("Keys the monitor notes, comma-separated: the last 3 opens each name the first key's top value."),
 });
 
 const lines = v.union([v.string(), v.array(v.union([v.string(), v.number()]))]);

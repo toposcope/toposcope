@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
+import { NoteField } from "@/components/note-field";
+import { noteOffFewer } from "@/components/watch-this-sheet";
 import { ChevronDown, X } from "lucide-react";
 import {
   firstSeenMarksScope,
@@ -51,6 +53,8 @@ export type MonitorInput = {
   service: string;
   /** The host it is about; may be empty. */
   host: string;
+  /** Keys whose top values each call names (sheet 53d). */
+  note: string[];
 };
 
 type Probe = {
@@ -109,6 +113,7 @@ export function AlertRuleDialog({
   const [webhook, setWebhook] = useState("");
   const [service, setService] = useState("");
   const [host, setHost] = useState("");
+  const [note, setNote] = useState<string[]>([]);
   const seenServices = useSeenServices(open);
   const [probe, setProbe] = useState<Probe | null>(null);
   const [probeLoading, setProbeLoading] = useState(false);
@@ -145,6 +150,7 @@ export function AlertRuleDialog({
       setWebhook(draft.rule.webhook_url ?? "");
       setService(draft.rule.service ?? "");
       setHost(draft.rule.host ?? "");
+      setNote(draft.rule.note ?? []);
       return;
     }
     const item = saved.find((row) => row.id === draft.savedSearchId);
@@ -160,6 +166,7 @@ export function AlertRuleDialog({
     setWebhook("");
     setService("");
     setHost("");
+    setNote([]);
   }, [open, draft, saved]);
 
   useEffect(() => {
@@ -243,6 +250,7 @@ export function AlertRuleDialog({
         webhook_url: webhook.trim(),
         service: service.trim(),
         host: host.trim(),
+        note: fingerprints ? [] : note,
       };
       if (editing) {
         await onUpdate(editing.id, body);
@@ -488,6 +496,11 @@ export function AlertRuleDialog({
                 </span>
               )}
             </MonitorField>
+            {fingerprints ? null : (
+              <MonitorField label="Note">
+                <NoteField value={note} onChange={setNote} q={selected?.query ?? ""} range={selected?.range ?? "15m"} off={fewer ? noteOffFewer : null} bare />
+              </MonitorField>
+            )}
             {fingerprints ? null : (
               <MonitorField label="Remind">
                 <MonitorSwitch
