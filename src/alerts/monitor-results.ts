@@ -88,8 +88,31 @@ export async function lastPushResult(monitorId: string): Promise<PushResultRow |
   return rows[0] ? fromSql(rows[0]) : null;
 }
 
+/** One column of a monitor's passes as a share reads them: never a message, a host or an exit code. */
+export type MonitorPass = { at: number; result: PushResultRow["result"]; value: number | null };
+
 /**
- * Results in [from, to] for Watch's lanes, cut into 240 columns a monitor: each minute keeps its
+ * A monitor's passes in [from, to], one a column of `stepMs`: the worst result of the column and
+ * the value of that pass, the later of equals, at its time. Search monitors' passes (via `search`)
+ * are kept from 0.15.16 on; push and HTTP(S) results, from #324.
+ */
+export async function passesBetween(monitorId: string, fromMs: number, toMs: number, stepMs: number): Promise<MonitorPass[]> {
+  const rows = await clickhouseQuery<{ at_ms: string | number; result: MonitorPass["result"]; value: number | null }>(
+    `SELECT tupleElement(worst, 2) AS at_ms, tupleElement(worst, 3) AS result, tupleElement(worst, 4) AS value FROM (
+       SELECT intDiv(toUnixTimestamp64Milli(at) - {from:Int64}, {step:Int64}) AS column,
+         argMax(tuple(${rank}, toUnixTimestamp64Milli(at), result, value), tuple(${rank}, at, seq)) AS worst
+       FROM monitor_results
+       WHERE tenant_id = 'default' AND monitor_id = {id:String}
+         AND at >= fromUnixTimestamp64Milli({from:Int64}) AND at <= fromUnixTimestamp64Milli({to:Int64})
+       GROUP BY column
+     ) ORDER BY at_ms`,
+    { id: monitorId, from: String(fromMs), to: String(toMs), step: String(Math.max(1, stepMs)) },
+  );
+  return rows.map((row) => ({ at: Number(row.at_ms), result: row.result, value: row.value === null ? null : Number(row.value) }));
+}
+
+/**
+ * Push and HTTP(S) results in [from, to] for Watch's lanes (a search monitor's passes are not ticks), cut into 240 columns a monitor: each minute keeps its
  * worst result, then each column that has any is the worst of those, the later of equals.
  */
 export async function resultsBetween(fromMs: number, toMs: number): Promise<PushResultRow[]> {
@@ -104,7 +127,7 @@ export async function resultsBetween(fromMs: number, toMs: number): Promise<Push
            PARTITION BY monitor_id, toStartOfMinute(at) ORDER BY ${rank} DESC, at DESC, seq DESC
          ) AS m
          FROM monitor_results
-         WHERE tenant_id = 'default'
+         WHERE tenant_id = 'default' AND via != 'search'
            AND at >= fromUnixTimestamp64Milli({from:Int64}) AND at <= fromUnixTimestamp64Milli({to:Int64})
        ) WHERE m = 1
      ) WHERE c = 1 ORDER BY monitor_id, at_ms`,

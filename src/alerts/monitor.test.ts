@@ -73,6 +73,7 @@ function rig(db: Database, id = "mon-1") {
   const sent: Array<{ at: number; body: string; json: Record<string, unknown> | null; contentType: string }> = [];
   const answer: { ok: boolean } = { ok: true };
   let clock = t0;
+  const kept: Array<{ monitor_id: string; at: number; result: string; value: number | null }> = [];
   const deps: SearchMonitorDeps = {
     db,
     read: async (): Promise<AlertSeries> => {
@@ -96,10 +97,14 @@ function rig(db: Database, id = "mon-1") {
     publicUrl: () => null,
     recordWebhook: recordWebhookAttempt,
     recordEval: recordEvalAttempt,
+    keepResult: async (pass) => {
+      kept.push(pass);
+    },
   };
   return {
     reading,
     sent,
+    kept,
     answer,
     rule: (): AlertRule => getAlert(id, db)!,
     /** One pass at t0 + `minutes`, reading `value` (or a refusal). */
@@ -114,6 +119,22 @@ function rig(db: Database, id = "mon-1") {
     },
   };
 }
+
+describe("a search monitor keeps each pass's result and value, for a share to read over time", () => {
+  test("a pass that reads keeps its result and value; one refused or failed keeps nothing", async () => {
+    const db = freshDb();
+    addRule(db);
+    const m = rig(db);
+    await m.at(0, 57);
+    await m.at(1, "refused");
+    await m.at(2, "error");
+    await m.at(3, 12);
+    expect(m.kept).toEqual([
+      { monitor_id: "mon-1", at: t0, result: "fail", value: 57 },
+      { monitor_id: "mon-1", at: t0 + 3 * minute, result: "ok", value: 12 },
+    ]);
+  });
+});
 
 describe("a search monitor opens, reminds and resolves (#175)", () => {
   test("with a 15m window it opens once, reminds every window, and sends one resolved call", async () => {

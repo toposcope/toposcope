@@ -15,6 +15,7 @@ import { publicUrl } from "../shared/public-url";
 import { cantTellNow, markStarted } from "./cant-tell";
 import { callUrls, passSearchMonitor, type CallDeps } from "./monitor";
 import { passPushMonitor } from "./push";
+import { recordPushResult } from "./monitor-results";
 import { closeByEdit, recordCall } from "./monitor-store";
 import { pingWatchdog } from "./watchdog";
 import { evaluateAlertSeries, evaluateShareSeries } from "./series";
@@ -93,6 +94,11 @@ export async function evaluateAlerts(now = Date.now()): Promise<void> {
       recordEval: (id, stamp, database) =>
         recordEvalAttempt(id, { ...stamp, error: stamp.error ? clipError(stamp.error) : null }, database),
       cantTell: (s, windowMs, at) => cantTellNow(s.query, windowMs, at),
+      // No message or host: a search's message names what its rows say, which a share must not read.
+      keepResult: (pass) =>
+        recordPushResult({ ...pass, exit_code: null, duration_ms: null, unit: null, message: "", host: "", via: "search", service: rule.service ?? "" }).catch((err) =>
+          console.error("monitor result not kept", err),
+        ),
     });
   }
   // Push monitors (#177): late past `every`, open past `every` + `grace`; read from SQLite alone.

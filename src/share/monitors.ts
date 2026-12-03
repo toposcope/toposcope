@@ -1,5 +1,7 @@
 import type { Context } from "hono";
+import { passesBetween, type MonitorPass } from "../alerts/monitor-results";
 import { openStretch, stretchesBetween, type MonitorStretch } from "../alerts/monitor-store";
+import { histogramIntervalMs } from "../query/histogram";
 import { allAlertRules, type AlertRule } from "../control/alerts";
 import { refuseShareRead, shareReadDone } from "./read";
 import { windowWithin } from "./limits";
@@ -101,4 +103,42 @@ export async function shareMonitorsRoute(c: Context): Promise<Response> {
   const toMs = window.to ? Date.parse(window.to) : now;
   const monitors = monitorsUnderScope(share.scope, allAlertRules(), stretchesBetween(fromMs, toMs), (id) => openStretch(id)?.opened_at ?? null);
   return shareReadDone(c, { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString(), monitors });
+}
+
+/** A monitor's passes as a share answers them: its time ISO, its result, its value. */
+export function passesOut(passes: MonitorPass[]): Array<{ at: string; result: MonitorPass["result"]; value: number | null }> {
+  return passes.map((pass) => ({ at: new Date(pass.at).toISOString(), result: pass.result, value: pass.value }));
+}
+
+/**
+ * `GET /share/v1/monitors/:id/results?range=` (or `from`/`to`, `step`) — one monitor's passes in
+ * the window, a column a bar as a series read cuts it, each the worst result of its column and that
+ * pass's value: an alert's value over time. Of a monitor the scope may read; never a result's
+ * message, host or exit code. Kept as long as monitor results are, 30 days unless set.
+ */
+export async function shareMonitorResultsRoute(c: Context): Promise<Response> {
+  const share = c.get("share");
+  if (share.scope.monitors.length === 0) {
+    return refuseShareRead(c, "this share reads no monitors", 404);
+  }
+  if (!share.raw_params) {
+    return refuseShareRead(c, "this share answers its named panels only: name one with panel=", 400);
+  }
+  const id = c.req.param("id");
+  const rule = allAlertRules().find((one) => one.id === id);
+  // One the scope may not read is answered as one there is not: the share does not say which exist.
+  if (!rule || !monitorAllowed(share.scope, rule.service)) {
+    return refuseShareRead(c, "no monitor this share reads has that id", 404);
+  }
+  const p = c.req.query();
+  // A range is read over from and to: 24 hours only when neither is given.
+  const window = windowWithin(share.limits, { from: p.from || undefined, to: p.to || undefined, range: p.range || (p.from ? undefined : "24h"), step: p.step || undefined });
+  if ("error" in window) {
+    return refuseShareRead(c, window.error, 400);
+  }
+  const fromMs = Date.parse(window.from!);
+  const toMs = window.to ? Date.parse(window.to) : Date.now();
+  const stepMs = histogramIntervalMs(window.from, window.to, window.step);
+  const passes = await passesBetween(rule.id, fromMs, toMs, stepMs);
+  return shareReadDone(c, { id: rule.id, name: rule.name, from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString(), step_ms: stepMs, passes: passesOut(passes) });
 }
