@@ -119,7 +119,8 @@ export async function shareMonitorsRoute(c: Context): Promise<Response> {
     return refuseShareRead(c, "this share answers its named panels only: name one with panel=", 400);
   }
   const p = c.req.query();
-  const window = windowWithin(share.limits, { from: p.from || undefined, to: p.to || undefined, range: p.range || "24h" });
+  // A range is read over from and to: 24 hours only when neither is given.
+  const window = windowWithin(share.limits, { from: p.from || undefined, to: p.to || undefined, range: p.range || (p.from ? undefined : "24h") });
   if ("error" in window) {
     return refuseShareRead(c, window.error, 400);
   }
