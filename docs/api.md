@@ -720,6 +720,7 @@ Body:
 | `threshold` | number \| string |  | search: the value it opens at, a number above 0. |
 | `opens_when` | string |  | search: at_least (the default) or fewer_than. |
 | `measure` | string |  | search: series (the default), or share of all rows. |
+| `note` | string[] \| string \| null |  | search: up to 4 attribute keys whose top values (10 a key, with counts) a stretch keeps when it opens; [] or null for none. |
 | `webhook_url` | string \| null |  | Where it calls, http(s); push, http, tcp and cert take null for the default in Settings. |
 | `webhook_urls` | string[] \| null |  | search, fingerprints: 1 to 5 targets, each an http(s) URL or default for the webhook in Settings. |
 | `body_kind` | string |  | The call's body: default, text or json. |
@@ -766,6 +767,7 @@ Body:
 | `threshold` | number \| string |  | search: the value it opens at, a number above 0. |
 | `opens_when` | string |  | search: at_least (the default) or fewer_than. |
 | `measure` | string |  | search: series (the default), or share of all rows. |
+| `note` | string[] \| string \| null |  | search: up to 4 attribute keys whose top values (10 a key, with counts) a stretch keeps when it opens; [] or null for none. |
 | `webhook_url` | string \| null |  | Where it calls, http(s); push, http, tcp and cert take null for the default in Settings. |
 | `webhook_urls` | string[] \| null |  | search, fingerprints: 1 to 5 targets, each an http(s) URL or default for the webhook in Settings. |
 | `body_kind` | string |  | The call's body: default, text or json. |
@@ -809,6 +811,7 @@ Body:
 | `threshold` | number \| string |  | search: the value it opens at, a number above 0. |
 | `opens_when` | string |  | search: at_least (the default) or fewer_than. |
 | `measure` | string |  | search: series (the default), or share of all rows. |
+| `note` | string[] \| string \| null |  | search: up to 4 attribute keys whose top values (10 a key, with counts) a stretch keeps when it opens; [] or null for none. |
 | `webhook_url` | string \| null |  | Where it calls, http(s); push, http, tcp and cert take null for the default in Settings. |
 | `webhook_urls` | string[] \| null |  | search, fingerprints: 1 to 5 targets, each an http(s) URL or default for the webhook in Settings. |
 | `body_kind` | string |  | The call's body: default, text or json. |
@@ -868,6 +871,7 @@ Query:
 | `threshold` | string |  | The value it opens at, a positive number. |
 | `window` | string |  | 5m (the default), 15m or 1h. |
 | `measure` | string |  | series (the default), or share of all rows. |
+| `note` | string |  | Keys the monitor notes, comma-separated: the last 3 opens each name the first key's top value. |
 
 ### POST /api/monitors/preview
 
@@ -889,6 +893,7 @@ Body:
 | `threshold` | number \| string |  | search: the value it opens at, a number above 0. |
 | `opens_when` | string |  | search: at_least (the default) or fewer_than. |
 | `measure` | string |  | search: series (the default), or share of all rows. |
+| `note` | string[] \| string \| null |  | search: up to 4 attribute keys whose top values (10 a key, with counts) a stretch keeps when it opens; [] or null for none. |
 | `webhook_url` | string \| null |  | Where it calls, http(s); push, http, tcp and cert take null for the default in Settings. |
 | `webhook_urls` | string[] \| null |  | search, fingerprints: 1 to 5 targets, each an http(s) URL or default for the webhook in Settings. |
 | `body_kind` | string |  | The call's body: default, text or json. |
@@ -962,6 +967,7 @@ Body:
 | `threshold` | number \| string |  | search: the value it opens at, a number above 0. |
 | `opens_when` | string |  | search: at_least (the default) or fewer_than. |
 | `measure` | string |  | search: series (the default), or share of all rows. |
+| `note` | string[] \| string \| null |  | search: up to 4 attribute keys whose top values (10 a key, with counts) a stretch keeps when it opens; [] or null for none. |
 | `webhook_url` | string \| null |  | Where it calls, http(s); push, http, tcp and cert take null for the default in Settings. |
 | `webhook_urls` | string[] \| null |  | search, fingerprints: 1 to 5 targets, each an http(s) URL or default for the webhook in Settings. |
 | `body_kind` | string |  | The call's body: default, text or json. |

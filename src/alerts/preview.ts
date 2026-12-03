@@ -1,8 +1,8 @@
 import type { Context } from "hono";
-import { search } from "../query";
+import { search, topValues, type FacetValue, type SearchFilters } from "../query";
 import { parseSearchAgg } from "../query/agg";
 import { parseRangeMs } from "../query/relative";
-import { parseMonitorMeasure, parseOpensWhen, type MonitorMeasure, type OpensWhen } from "../shared/monitor";
+import { capAbout, parseMonitorMeasure, parseNote, parseOpensWhen, type MonitorMeasure, type OpensWhen, type StretchAbout } from "../shared/monitor";
 import { readsFail } from "./monitor";
 
 /**
@@ -15,7 +15,11 @@ export type PreviewWindow = keyof typeof previewWindows;
 const dayMs = 24 * 60 * 60_000;
 
 export type PreviewPoint = { t: string; v: number };
-export type PreviewStretch = { from: string; to: string | null };
+/** `about`: with a note, the first noted key's top value in the bar that opened it (the last 3 opens only). */
+export type PreviewStretch = { from: string; to: string | null; about?: StretchAbout | null };
+
+/** How many of the latest would-be opens name their top value. */
+export const previewNamedOpens = 3;
 export type MonitorPreview = {
   series: PreviewPoint[];
   threshold: number;
@@ -123,10 +127,36 @@ async function readSteps(
 }
 
 /**
+ * The last 3 would-be opens, each with the noted key's top value in the bar that opened it: what a
+ * monitor noting it would have named. A read that fails names none.
+ */
+export async function nameOpens(
+  opens: PreviewStretch[],
+  key: string | undefined,
+  q: string,
+  stepMs: number,
+  top: (filters: SearchFilters, key: string, limit?: number) => Promise<FacetValue[]>,
+): Promise<void> {
+  if (!key) {
+    return;
+  }
+  await Promise.all(
+    opens.slice(-previewNamedOpens).map(async (open) => {
+      const fromMs = Date.parse(open.from);
+      const values = await top({ q, from: new Date(fromMs).toISOString(), to: new Date(fromMs + stepMs).toISOString() }, key, 1).catch(() => []);
+      open.about = capAbout(key, values.map((v) => ({ value: String(v.v), count: Number(v.n) })))[0] ?? null;
+    }),
+  );
+}
+
+/**
  * Where a monitor would have opened over the last day (Watch this), or over `spanMs` (a draft's
  * preview reads 7 days, #360): one read a day, the bars joined on the step grid.
  */
-export async function monitorPreview(input: { q: string; agg: string | null; opensWhen: OpensWhen; threshold: number; window: PreviewWindow; measure?: MonitorMeasure; nowMs?: number; spanMs?: number }): Promise<MonitorPreview> {
+export async function monitorPreview(
+  input: { q: string; agg: string | null; opensWhen: OpensWhen; threshold: number; window: PreviewWindow; measure?: MonitorMeasure; nowMs?: number; spanMs?: number; note?: string[] },
+  top: (filters: SearchFilters, key: string, limit?: number) => Promise<FacetValue[]> = topValues,
+): Promise<MonitorPreview> {
   const nowMs = input.nowMs ?? Date.now();
   const stepMs = previewWindows[input.window];
   const spanMs = input.spanMs ?? dayMs;
@@ -143,7 +173,10 @@ export async function monitorPreview(input: { q: string; agg: string | null; ope
   const refused = parts.find((p) => p.refused)?.refused ?? null;
   const seen = new Set<string>();
   const series = parts.flatMap((p) => p.series).filter((p) => (seen.has(p.t) ? false : (seen.add(p.t), true)));
-  const opens = refused ? [] : stretchesOf(series, input.opensWhen, input.threshold, stepMs);
+  const opens: PreviewStretch[] = refused ? [] : stretchesOf(series, input.opensWhen, input.threshold, stepMs);
+  if (input.opensWhen === "at_least") {
+    await nameOpens(opens, input.note?.[0], input.q, stepMs, top);
+  }
   const open_ms = opens.reduce((sum, s) => sum + ((s.to ? Date.parse(s.to) : nowMs) - Date.parse(s.from)), 0);
   return {
     series,
@@ -164,6 +197,10 @@ export async function monitorPreviewRoute(c: Context): Promise<Response> {
   const threshold = Number(c.req.query("threshold"));
   const windowRaw = c.req.query("window") ?? "5m";
   const measure = parseMonitorMeasure(c.req.query("measure") ?? "series");
+  const note = parseNote(c.req.query("note") ?? null);
+  if (!Array.isArray(note)) {
+    return c.json({ error: note.error }, 400);
+  }
   if (!measure) {
     return c.json({ error: "measure is series or share" }, 400);
   }
@@ -180,7 +217,7 @@ export async function monitorPreviewRoute(c: Context): Promise<Response> {
     if (aggRaw) {
       parseSearchAgg(aggRaw);
     }
-    return c.json(await monitorPreview({ q, agg: aggRaw, opensWhen, threshold, window: windowRaw as PreviewWindow, measure }));
+    return c.json(await monitorPreview({ q, agg: aggRaw, opensWhen, threshold, window: windowRaw as PreviewWindow, measure, note }));
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : "preview failed" }, 400);
   }

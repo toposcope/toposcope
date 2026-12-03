@@ -30,8 +30,10 @@ import {
   parseCantTell,
   parseMonitorMeasure,
   parseOpensWhen,
+  parseNote,
   parseRemind,
   parseSource,
+  parseStoredNote,
   sourceOfKind,
   type CantTell,
   type MonitorMeasure,
@@ -43,7 +45,7 @@ import {
 } from "../shared/monitor";
 
 const RULE_COLS =
-  "id, name, query, measure, webhook_url, webhook_urls, saved_search_id, threshold, enabled, last_fired_at, last_attempt_at, last_status, last_error, consecutive_failures, silenced_until, created_at, kind, last_mark, body_kind, body_template, source, state, remind_every, resolved_body, last_result, last_value, last_result_at, opens_when, cant_tell, every_ms, grace_ms, due_from, started_at, last_ok_at, paused_at, created_by, updated_by, service, host";
+  "id, name, query, measure, webhook_url, webhook_urls, saved_search_id, threshold, enabled, last_fired_at, last_attempt_at, last_status, last_error, consecutive_failures, silenced_until, created_at, kind, last_mark, body_kind, body_template, source, state, remind_every, resolved_body, last_result, last_value, last_result_at, opens_when, cant_tell, every_ms, grace_ms, due_from, started_at, last_ok_at, paused_at, created_by, updated_by, service, host, note";
 
 /** `threshold`: the saved search's series ≥ N. `first_seen`: a fingerprint first seen after a deploy or flag mark. */
 export const alertKinds = ["threshold", "first_seen"] as const;
@@ -117,12 +119,15 @@ export type AlertRule = {
   last_ok_at: number | null;
   /** When it was paused, while it is. */
   paused_at: number | null;
+  /** Keys whose top values a stretch keeps when it opens (a search monitor's); empty for none. */
+  note?: string[];
 };
 
 type RuleRow = Omit<
   AlertRule,
-  "kind" | "last_mark" | "body_kind" | "source" | "state" | "remind_every" | "last_result" | "opens_when" | "cant_tell" | "measure" | "webhook_urls"
+  "kind" | "last_mark" | "body_kind" | "source" | "state" | "remind_every" | "last_result" | "opens_when" | "cant_tell" | "measure" | "webhook_urls" | "note"
 > & {
+  note: string | null;
   measure: string | null;
   webhook_urls: string | null;
   kind: string | null;
@@ -240,6 +245,7 @@ function mapRule(row: RuleRow): AlertRule {
     started_at: row.started_at ?? null,
     last_ok_at: row.last_ok_at ?? null,
     paused_at: row.paused_at ?? null,
+    note: parseStoredNote(row.note),
   };
 }
 
@@ -478,6 +484,7 @@ export type MonitorFields = {
   remind_every: RemindId;
   opens_when: OpensWhen;
   measure: MonitorMeasure;
+  note: string[];
 };
 
 type FieldsError = { error: string; status: 400 | 404 };
@@ -586,6 +593,13 @@ export function readMonitorFields(
   if (fewerProblem) {
     return { error: fewerProblem, status: 400 };
   }
+  const note = rec.note === undefined ? (kind === "threshold" ? (existing?.note ?? []) : []) : parseNote(rec.note);
+  if (!Array.isArray(note)) {
+    return { error: note.error, status: 400 };
+  }
+  if (note.length > 0 && kind !== "threshold") {
+    return { error: "note reads the lines a saved search matched: new fingerprints note none", status: 400 };
+  }
   return {
     name,
     kind,
@@ -598,6 +612,7 @@ export function readMonitorFields(
     remind_every: remind,
     opens_when: opensWhen,
     measure,
+    note,
   };
 }
 
@@ -612,6 +627,11 @@ function savedByName(name: string): { id: string } | FieldsError {
   return rows[0]!;
 }
 
+/** A note as stored: a JSON list, null for none. */
+function noteColumn(note: string[]): string | null {
+  return note.length > 0 ? JSON.stringify(note) : null;
+}
+
 /** A new monitor: ok, with no stretches yet. */
 export function insertMonitor(fields: MonitorFields, place: MonitorPlace, now = Date.now()): AlertRule {
   const id = crypto.randomUUID();
@@ -619,8 +639,8 @@ export function insertMonitor(fields: MonitorFields, place: MonitorPlace, now = 
     .query(
       `INSERT INTO alert_rules
         (id, name, query, webhook_url, saved_search_id, threshold, enabled, last_fired_at, created_at, kind, body_kind, body_template,
-         source, state, remind_every, resolved_body, opens_when, measure, webhook_urls, service, host)
-       VALUES (?, ?, ?, ?, ?, ?, 1, NULL, ?, ?, ?, ?, ?, 'ok', ?, ?, ?, ?, ?, ?, ?)`,
+         source, state, remind_every, resolved_body, opens_when, measure, webhook_urls, service, host, note)
+       VALUES (?, ?, ?, ?, ?, ?, 1, NULL, ?, ?, ?, ?, ?, 'ok', ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -641,6 +661,7 @@ export function insertMonitor(fields: MonitorFields, place: MonitorPlace, now = 
       fields.webhook_urls ? JSON.stringify(fields.webhook_urls) : null,
       place.service,
       place.host,
+      noteColumn(fields.note),
     );
   stampCreated("alert_rules", id);
   return getAlert(id)!;
@@ -656,7 +677,7 @@ export function applyMonitorFields(existing: AlertRule, fields: MonitorFields, n
     .query(
       `UPDATE alert_rules
        SET name = ?, query = ?, webhook_url = ?, saved_search_id = ?, threshold = ?, kind = ?, body_kind = ?, body_template = ?,
-           source = ?, remind_every = ?, resolved_body = ?, opens_when = ?, measure = ?, webhook_urls = ?
+           source = ?, remind_every = ?, resolved_body = ?, opens_when = ?, measure = ?, webhook_urls = ?, note = ?
        WHERE id = ?`,
     )
     .run(
@@ -674,6 +695,7 @@ export function applyMonitorFields(existing: AlertRule, fields: MonitorFields, n
       fields.opens_when,
       fields.measure,
       fields.webhook_urls ? JSON.stringify(fields.webhook_urls) : null,
+      noteColumn(fields.note),
       existing.id,
     );
   const readsAnew =

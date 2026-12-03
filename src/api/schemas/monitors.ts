@@ -17,6 +17,7 @@ export const monitorPreviewQuery = v.object({
   threshold: optionalText("The value it opens at, a positive number."),
   window: optionalText("5m (the default), 15m or 1h."),
   measure: optionalText("series (the default), or share of all rows."),
+  note: optionalText("Keys the monitor notes, comma-separated: the last 3 opens each name the first key's top value."),
 });
 
 const lines = v.union([v.string(), v.array(v.union([v.string(), v.number()]))]);
@@ -54,6 +55,12 @@ const monitor = {
   threshold: v.optional(described(v.union([v.number(), v.string()]), "search: the value it opens at, a number above 0.")),
   opens_when: v.optional(described(v.string(), "search: at_least (the default) or fewer_than.")),
   measure: v.optional(described(v.string(), "search: series (the default), or share of all rows.")),
+  note: v.nullish(
+    described(
+      v.union([v.array(v.string()), v.string()]),
+      "search: up to 4 attribute keys whose top values (10 a key, with counts) a stretch keeps when it opens; [] or null for none.",
+    ),
+  ),
   webhook_url: v.nullish(described(v.string(), "Where it calls, http(s); push, http, tcp and cert take null for the default in Settings.")),
   webhook_urls: v.nullish(described(v.array(v.string()), "search, fingerprints: 1 to 5 targets, each an http(s) URL or default for the webhook in Settings.")),
   body_kind: v.optional(described(v.string(), "The call's body: default, text or json.")),

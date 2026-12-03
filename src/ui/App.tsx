@@ -2270,6 +2270,7 @@ export function App() {
       webhook_url: input.webhookUrls.find((u) => u !== "default") ?? "",
       webhook_urls: input.webhookUrls,
       measure: input.measure,
+      note: input.note,
       body_kind: "default",
       body_template: "",
       resolved_body: null,
@@ -5241,6 +5242,7 @@ export function App() {
               }
               onPause={(paused) => void updateAlert(railMonitor.id, { enabled: !paused })}
               onSilence={(forId) => void silenceAlert(railMonitor, forId)}
+              onPickValue={(key, value) => onToggleFacet(key, value)}
             />
           ) : null}
           </div>

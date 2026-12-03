@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { getDb } from "../control/index";
-import { keptStretches, laneColumns, type CantTell, type MonitorResult } from "../shared/monitor";
+import { keptStretches, laneColumns, parseStoredAbout, type CantTell, type MonitorResult, type StretchAbout } from "../shared/monitor";
 
 /** What became of a stretch's open or resolved call. Null while it is still to be sent. */
 export type CallState = "sent" | "failed" | "silenced" | "none";
@@ -44,15 +44,29 @@ export type MonitorStretch = {
   /** Acknowledged while open (sheet 50g): when, and who (an actor ref, as `created_by` is); no reminders while set. */
   acked_at: number | null;
   acked_by: string | null;
+  /** The monitor's noted keys' top values among the rows that opened it; empty when it notes none. */
+  about: StretchAbout[];
+  /** The noted values could not be read when it opened. */
+  about_failed: boolean;
 };
 
 export type StretchWithCalls = MonitorStretch & { calls: MonitorCall[] };
 
 /** What a pass read, or a pushed result said: a value and a count when it has them, and in words. */
-export type Reading = { value: number | null; count: number | null; message: string };
+export type Reading = { value: number | null; count: number | null; message: string; about?: StretchAbout[]; aboutFailed?: boolean };
 
 const STRETCH_COLS =
-  "id, monitor_id, opened_at, resolved_at, closed_by, open_value, open_count, open_message, last_value, last_count, last_at, called_at, open_call, resolved_call, due_at, acked_at, acked_by";
+  "id, monitor_id, opened_at, resolved_at, closed_by, open_value, open_count, open_message, last_value, last_count, last_at, called_at, open_call, resolved_call, due_at, acked_at, acked_by, about, about_failed";
+
+type StretchRow = Omit<MonitorStretch, "about" | "about_failed"> & { about: string | null; about_failed: number | null };
+
+function mapStretch(row: StretchRow): MonitorStretch {
+  return { ...row, about: parseStoredAbout(row.about), about_failed: row.about_failed === 1 };
+}
+
+function mapStretches(rows: StretchRow[]): MonitorStretch[] {
+  return rows.map(mapStretch);
+}
 
 type CallRow = Omit<MonitorCall, "ok"> & { ok: number };
 
@@ -65,15 +79,15 @@ export function openStretch(monitorId: string, db: Database = getDb()): MonitorS
     .query(
       `SELECT ${STRETCH_COLS} FROM monitor_stretches WHERE monitor_id = ? AND resolved_at IS NULL ORDER BY opened_at DESC LIMIT 1`,
     )
-    .get(monitorId) as MonitorStretch | undefined;
-  return row ?? null;
+    .get(monitorId) as StretchRow | undefined;
+  return row ? mapStretch(row) : null;
 }
 
 export function getStretch(id: string, db: Database = getDb()): MonitorStretch | null {
   const row = db
     .query(`SELECT ${STRETCH_COLS} FROM monitor_stretches WHERE id = ?`)
-    .get(id) as MonitorStretch | undefined;
-  return row ?? null;
+    .get(id) as StretchRow | undefined;
+  return row ? mapStretch(row) : null;
 }
 
 /** The monitor's last result, whatever it was: an ok, a warn or a fail. */
@@ -109,9 +123,22 @@ export function beginStretch(
   db.transaction(() => {
     db.query(
       `INSERT INTO monitor_stretches
-        (id, monitor_id, opened_at, open_value, open_count, open_message, last_value, last_count, last_at, due_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, monitorId, at, reading.value, reading.count, reading.message, reading.value, reading.count, at, dueAt);
+        (id, monitor_id, opened_at, open_value, open_count, open_message, last_value, last_count, last_at, due_at, about, about_failed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id,
+      monitorId,
+      at,
+      reading.value,
+      reading.count,
+      reading.message,
+      reading.value,
+      reading.count,
+      at,
+      dueAt,
+      reading.about && reading.about.length > 0 ? JSON.stringify(reading.about) : null,
+      reading.aboutFailed ? 1 : 0,
+    );
     db.query("UPDATE alert_rules SET state = 'open' WHERE id = ?").run(monitorId);
     pruneStretches(monitorId, db);
   })();
@@ -189,12 +216,14 @@ export function setResolvedCall(stretchId: string, state: CallState, db: Databas
 
 /** Resolved stretches whose resolved call is still to be sent. */
 export function pendingResolved(monitorId: string, db: Database = getDb()): MonitorStretch[] {
-  return db
-    .query(
-      `SELECT ${STRETCH_COLS} FROM monitor_stretches
-       WHERE monitor_id = ? AND closed_by = 'ok' AND resolved_call IS NULL ORDER BY opened_at`,
-    )
-    .all(monitorId) as MonitorStretch[];
+  return mapStretches(
+    db
+      .query(
+        `SELECT ${STRETCH_COLS} FROM monitor_stretches
+         WHERE monitor_id = ? AND closed_by = 'ok' AND resolved_call IS NULL ORDER BY opened_at`,
+      )
+      .all(monitorId) as StretchRow[],
+  );
 }
 
 export function recordCall(call: Omit<MonitorCall, "id">, db: Database = getDb()): void {
@@ -230,16 +259,16 @@ export function stretchesBetween(fromMs: number, toMs: number, db: Database = ge
       `SELECT ${STRETCH_COLS} FROM monitor_stretches
        WHERE opened_at <= ? AND (resolved_at IS NULL OR resolved_at >= ?) ORDER BY opened_at`,
     )
-    .all(toMs, fromMs) as MonitorStretch[];
-  return withCalls(rows, db);
+    .all(toMs, fromMs) as StretchRow[];
+  return withCalls(mapStretches(rows), db);
 }
 
 /** A monitor's last stretches, newest first, each with its calls. */
 export function monitorHistory(monitorId: string, limit = keptStretches, db: Database = getDb()): StretchWithCalls[] {
   const rows = db
     .query(`SELECT ${STRETCH_COLS} FROM monitor_stretches WHERE monitor_id = ? ORDER BY opened_at DESC LIMIT ?`)
-    .all(monitorId, limit) as MonitorStretch[];
-  return withCalls(rows, db);
+    .all(monitorId, limit) as StretchRow[];
+  return withCalls(mapStretches(rows), db);
 }
 
 /** New-fingerprints calls in [from, to]: they are sent outside any stretch. */

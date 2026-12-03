@@ -29,6 +29,26 @@ Each open-to-resolved stretch is kept with the calls sent during it, and Watch d
 
 When someone has an open monitor in hand, **Acknowledge** in Watch says so (Operators and Owners; `POST /api/monitors/<name>/ack` does the same). It records who and when, stops the reminders until the monitor resolves, and leaves it out of the open count. The resolved call still goes, and the next time the monitor opens it is not acknowledged.
 
+## Note which values it opened on
+
+A saved-search monitor can **note** up to 4 attribute keys, such as `tenant`, `pod` or `user_id`. When it opens, the stretch keeps the top values of each noted key among the rows its saved search matched in its window: at most 10 values a key, each with its count. The paged person reads which tenant or pod it was about without opening a hunt.
+
+- The open call names the top value: `Toposcope: Checkout waits: pod web-3 — Count 6 ≥ 5`. A JSON call carries the whole list as `about`, and a body of its own can use `{{about}}`.
+- The values are read once, when it opens, and kept with that stretch. Reminders and the resolved call repeat them.
+- Only exact values of the noted keys are kept. `message` and `body` cannot be noted, and a value longer than 200 characters is left out.
+- A fewer-than monitor matched too few rows to be about anything, so its stretches keep none.
+- A monitor notes nothing until you set it; a new one notes nothing.
+
+In Watch, set it in **Note** on **Watch this** or in a monitor's editor: pick from the keys the hunt's rows carry, or type one and press ↵. While a monitor is open, its row shows its top value (`pod web-3 8`), and its side panel lists every value it kept under **opened on**. A value there adds `key:value` to the hunt. **Watch this** also names the top value beside each time it would have opened.
+
+From a script, add `note` to the body when you [declare the monitor](#declare-a-monitor-from-a-script). This body notes two keys; `"note": []` stops noting:
+
+```json
+{"source": "search", "service": "checkout", "saved_search": "checkout waits", "threshold": 5, "webhook_url": "https://ntfy.sh/my-topic", "note": ["pod", "tenant"]}
+```
+
+A stretch still opens and closes for the monitor as a whole. One stretch for each value, each opening and closing on its own, is not built yet.
+
 ## Open on fewer than
 
 A monitor can open on **fewer than** its threshold, for a stream that must keep talking. `host:ci-box` over 15m, fewer than 1, opens when no line has come from the box for 15 minutes, and the next line resolves it.
@@ -199,7 +219,7 @@ A body is written with fill-ins, listed beside it in the dialog. `{{link}}` is e
 
 | Monitor | Fill-ins |
 | --- | --- |
-| Saved search | `{{alert.name}}`, `{{series}}`, `{{value}}`, `{{threshold}}`, `{{query}}`, `{{fired_at}}`, `{{link}}`, `{{state}}`, `{{opened_at}}`, `{{resolved_at}}`, `{{duration}}`, `{{message}}` (the result that opened it) |
+| Saved search | `{{alert.name}}`, `{{series}}`, `{{value}}`, `{{threshold}}`, `{{query}}`, `{{fired_at}}`, `{{link}}`, `{{state}}`, `{{opened_at}}`, `{{resolved_at}}`, `{{duration}}`, `{{message}}` (the result that opened it), `{{about}}` (its top noted value, `pod web-3`) |
 | New fingerprints | `{{alert.name}}`, `{{query}}`, `{{mark.kind}}`, `{{mark.version}}`, `{{mark.at}}`, `{{fingerprints.count}}`, `{{fingerprints.first}}`, `{{fingerprints}}`, `{{more}}`, `{{link}}` |
 | HTTP(S) | `{{alert.name}}`, `{{url}}`, `{{status}}`, `{{duration_ms}}`, `{{message}}`, `{{state}}`, `{{opened_at}}`, `{{resolved_at}}`, `{{duration}}`, `{{fired_at}}`, `{{link}}` |
 | TCP, certificate | As HTTP(S), with `{{target}}` for `{{url}}` and no `{{status}}` |

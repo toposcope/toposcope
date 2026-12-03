@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sheet 53 · Monitor notes</title>
+<style>
+  :root {
+    --ground: #09090b; --s1: #0f0f11; --s2: #131316; --fg: #fafafa; --muted: #a1a1aa; --faint: #84848e;
+    --line: rgb(255 255 255 / 10%); --line2: rgb(255 255 255 / 6%); --plate: #e7e1d3; --danger: #f87171; --warn: #fbbf24;
+    --r: 6.4px; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1c1c20; color: var(--fg); font: 12.5px/1.45 system-ui, -apple-system, sans-serif; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); } .faint { color: var(--faint); } .red { color: var(--danger); } .plate { color: var(--plate); }
+  header.sheet { padding: 24px 32px 8px; }
+  header.sheet h1 { margin: 0 0 4px; font-size: 22px; }
+  .board { display: flex; flex-wrap: wrap; gap: 28px; padding: 16px 32px 48px; align-items: flex-start; }
+  .frame { display: flex; flex-direction: column; gap: 8px; }
+  .frame > .t { font-size: 14px; font-weight: 600; }
+  .frame > .t span { color: var(--muted); font-weight: 400; }
+  .win { background: var(--ground); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: var(--r); border: 1px solid rgb(255 255 255 / 18%); font-size: 10.5px; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+  .badge.sec { background: rgb(255 255 255 / 6%); border-color: transparent; color: #d4d4d8; }
+  .badge.red { background: rgb(239 68 68 / 14%); border-color: transparent; color: var(--danger); }
+  .badge.note { border-color: rgb(231 225 211 / 35%); color: var(--plate); }
+  .badge.note b { font-weight: 400; color: var(--faint); }
+  .btn { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--r); border: 1px solid var(--line); background: transparent; color: var(--fg); font: inherit; }
+  .btn.primary { background: var(--plate); color: #18181b; border-color: var(--plate); font-weight: 500; }
+  .btn.ghost { border-color: transparent; color: var(--muted); }
+  /* Watch rows */
+  .rows { width: 1040px; }
+  .rowhead { display: grid; grid-template-columns: 16px 300px 1fr 230px; gap: 10px; padding: 6px 16px; border-bottom: 1px solid var(--line2); color: var(--faint); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
+  .row { display: grid; grid-template-columns: 16px 300px 1fr 230px; gap: 10px; align-items: center; height: 36px; padding: 0 16px; border-bottom: 1px solid var(--line2); }
+  .row.sel { background: rgb(255 255 255 / 3%); }
+  .name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .name > .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lane { position: relative; height: 12px; background: rgb(255 255 255 / 3%); border-radius: 2px; }
+  .lane i { position: absolute; top: 0; bottom: 0; background: rgb(239 68 68 / 55%); border-radius: 2px; }
+  .lane i.done { background: rgb(132 132 142 / 45%); }
+  .now { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-family: var(--mono); }
+  /* side panel */
+  .panel { width: 360px; background: var(--s1); border-left: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .grid { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 8px; row-gap: 6px; }
+  .grid > .k { color: var(--muted); }
+  .vals { display: flex; flex-direction: column; gap: 3px; font-family: var(--mono); }
+  .val { display: grid; grid-template-columns: minmax(0, 1fr) 34px; gap: 8px; align-items: center; }
+  .val .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .val .c { text-align: right; color: var(--faint); }
+  .val .bar { grid-column: 1 / -1; height: 2px; background: rgb(255 255 255 / 6%); margin-top: -1px; }
+  .val .bar i { display: block; height: 2px; background: var(--plate); opacity: .55; }
+  .keyhd { display: flex; justify-content: space-between; color: var(--muted); font-family: var(--mono); margin-top: 4px; }
+  .more { color: var(--muted); font-family: var(--mono); }
+  /* sheet */
+  .sheetw { width: 1040px; background: var(--s2); border-top: 1px solid var(--line); padding: 22px 28px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field > .l { color: var(--muted); }
+  .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .box { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--s1); }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; width: 460px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--s1); }
+  .chips.off { opacity: .45; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 8px; border-radius: var(--r); background: rgb(255 255 255 / 7%); font-family: var(--mono); }
+  .chip .x { color: var(--faint); padding: 0 3px; }
+  .chips .ph { color: var(--faint); font-family: var(--mono); padding-left: 4px; }
+  .menu { position: absolute; width: 280px; background: #18181b; border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 12px 32px rgb(0 0 0 / 45%); }
+  .menu .it { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 5px 8px; border-radius: 5px; font-family: var(--mono); }
+  .menu .it.hot { background: rgb(255 255 255 / 7%); }
+  .menu .it .c { color: var(--faint); }
+  .menu .sep { height: 1px; background: var(--line); margin: 4px 0; }
+  .menu .hd { padding: 4px 8px; color: var(--faint); font-size: 10.5px; }
+  .prev { border: 1px solid var(--line); border-radius: 12px; background: var(--s1); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .spark { height: 90px; display: flex; align-items: flex-end; gap: 1px; border-bottom: 1px solid var(--line); }
+  .spark i { flex: 1; background: #3f3f46; }
+  .spark i.hit { background: #c2410c; }
+  .call { width: 440px; background: #1a1d21; border-radius: 8px; padding: 12px 14px; font: 13px/1.5 system-ui, sans-serif; color: #d1d2d3; border: 1px solid var(--line); }
+  .call .app { font-weight: 700; color: #fff; }
+  .call code { font-family: var(--mono); font-size: 12px; background: rgb(255 255 255 / 6%); padding: 0 4px; border-radius: 3px; color: #e8912d; }
+  .sticky { width: 300px; background: #fef3c7; color: #422006; border-radius: 4px; padding: 12px 14px; font-size: 12.5px; box-shadow: 0 6px 18px rgb(0 0 0 / 35%); }
+  .sticky b { display: block; margin-bottom: 4px; }
+  .sticky ul { margin: 0; padding-left: 16px; }
+</style>
+</head>
+<body>
+<header class="sheet">
+  <h1>Sheet 53 · Monitor notes</h1>
+  <div class="muted">A saved-hunt monitor notes up to 4 keys. When it opens, it keeps the top values of each among the rows that opened it.</div>
+</header>
+
+<div class="board">
+
+  <!-- 53a -->
+  <div class="frame">
+    <div class="t">53a · Watch, an open monitor names its top value <span>· one line a monitor, as 50g</span></div>
+    <div class="win rows">
+      <div class="rowhead"><span></span><span>Monitor</span><span>Last 24h</span><span style="text-align:right">Now</span></div>
+      <div class="row sel">
+        <span class="red">●</span>
+        <span class="name"><span class="n">Checkout waits</span><span class="badge sec">checkout</span><span class="badge note" title="Opened on pod web-3 · 8 of 12 lines">pod web-3 <b>8</b></span></span>
+        <span class="lane"><i style="left:22%;width:3%" class="done"></i><i style="left:96%;width:4%"></i></span>
+        <span class="now"><button class="btn">Acknowledge</button><span class="red">open 12m</span></span>
+      </div>
+      <div class="row">
+        <span class="red">●</span>
+        <span class="name"><span class="n">Login failures</span><span class="badge sec">auth</span><span class="badge note">tenant t-41 <b>230</b></span></span>
+        <span class="lane"><i style="left:88%;width:12%"></i></span>
+        <span class="now"><span class="muted">acked by JA · 1h 50m</span></span>
+      </div>
+      <div class="row">
+        <span class="faint">●</span>
+        <span class="name"><span class="n">Payments slow</span><span class="badge sec">billing</span></span>
+        <span class="lane"><i style="left:40%;width:2%" class="done"></i></span>
+        <span class="now"><span class="muted">ok · p99 412 ms</span></span>
+      </div>
+      <div class="row">
+        <span class="faint">●</span>
+        <span class="name"><span class="n">ci-box went quiet</span><span class="badge sec">ci</span><span class="badge">ci-box</span></span>
+        <span class="lane"></span>
+        <span class="now"><span class="muted">ok · 41 lines</span></span>
+      </div>
+    </div>
+    <div class="muted" style="width:1040px">The tag shows only while open: the first noted key's top value and how many lines carried it. A monitor that notes nothing, or one that is ok, looks as today.</div>
+  </div>
+
+  <!-- 53b -->
+  <div class="frame">
+    <div class="t">53b · Side panel, open <span>· "opened on" after "last read"</span></div>
+    <div class="win panel">
+      <div style="display:flex;align-items:center;gap:8px"><b>Checkout waits</b><span class="badge">search</span><span class="faint" style="margin-left:auto">✕</span></div>
+      <div style="display:flex;align-items:center;gap:8px"><span class="badge red">open 12m</span><span class="mono muted" style="font-size:11.5px">since 13:38</span></div>
+      <div class="grid">
+        <span class="k">search</span><span>checkout waits</span>
+        <span class="k">opens when</span><span class="mono">rows ≥ 5 in 10m</span>
+        <span class="k">last read</span><span class="mono">13:50 · 7 rows</span>
+        <span class="k">opened on</span>
+        <span>
+          <div class="keyhd"><span>pod</span><span></span></div>
+          <div class="vals">
+            <div class="val"><span class="v">web-3</span><span class="c">8</span><span class="bar"><i style="width:100%"></i></span></div>
+            <div class="val"><span class="v">web-1</span><span class="c">4</span><span class="bar"><i style="width:50%"></i></span></div>
+          </div>
+          <div class="keyhd"><span>tenant</span><span></span></div>
+          <div class="vals">
+            <div class="val"><span class="v">t-7</span><span class="c">6</span><span class="bar"><i style="width:50%"></i></span></div>
+            <div class="val"><span class="v">t-2</span><span class="c">3</span><span class="bar"><i style="width:25%"></i></span></div>
+            <div class="val"><span class="v">t-19</span><span class="c">2</span><span class="bar"><i style="width:17%"></i></span></div>
+            <div class="val"><span class="v">t-3</span><span class="c">1</span><span class="bar"><i style="width:8%"></i></span></div>
+          </div>
+                  </span>
+        <span class="k">notes</span><span class="mono">pod, tenant</span>
+        <span class="k">calls</span><span class="mono">hooks.slack.com · every 4h</span>
+      </div>
+      <div style="display:flex;gap:6px"><button class="btn">Edit</button><button class="btn">Pause</button><button class="btn">Silence</button></div>
+    </div>
+    <div class="muted" style="width:360px">Up to 10 values a key, as kept when it opened; the bar is against the key's top value. The panel sits beside the monitor's hunt: a value is a button that adds <span class="mono">pod:web-3</span> to it.</div>
+  </div>
+
+  <!-- 53c -->
+  <div class="frame">
+    <div class="t">53c · Side panel, nothing to show <span>· honest empties</span></div>
+    <div class="win panel">
+      <div style="display:flex;align-items:center;gap:8px"><b>Checkout waits</b><span class="badge">search</span><span class="faint" style="margin-left:auto">✕</span></div>
+      <div style="display:flex;align-items:center;gap:8px"><span class="badge red">open 3m</span><span class="mono muted" style="font-size:11.5px">since 13:47</span></div>
+      <div class="grid">
+        <span class="k">last read</span><span class="mono">13:50 · 9 rows</span>
+        <span class="k">opened on</span><span class="mono muted">no line carried pod or tenant</span>
+        <span class="k">notes</span><span class="mono">pod, tenant</span>
+      </div>
+      <div style="height:1px;background:var(--line)"></div>
+      <div class="grid">
+        <span class="k">last read</span><span class="mono">13:50 · 9 rows</span>
+        <span class="k">opened on</span><span class="mono muted">could not be read when it opened</span>
+      </div>
+    </div>
+    <div class="muted" style="width:360px">Top: no row carried the keys. Bottom: the read failed when it opened.</div>
+  </div>
+
+  <!-- 53d -->
+  <div class="frame">
+    <div class="t">53d · Watch this, the Note field <span>· the monitor editor has the same field</span></div>
+    <div class="win sheetw">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="inline"><span style="font-size:17px;font-weight:600">Watch this hunt</span><span class="muted">Toposcope checks it every minute and opens a monitor while the condition holds.</span></div>
+        <div class="inline" style="gap:12px">
+          <div class="field"><span class="l">Name</span><span class="box" style="width:300px">Checkout waits</span></div>
+          <div class="field"><span class="l">Service *</span><span class="box mono" style="width:140px">checkout</span></div>
+          <div class="field"><span class="l">Host · optional</span><span class="box mono faint" style="width:140px">optional</span></div>
+        </div>
+        <div class="field"><span class="l">Opens when</span>
+          <div class="inline"><span class="box">rows</span><span>are</span><span class="box">at least ▾</span><span class="box mono">5</span><span class="box">rows ▾</span><span>in the last</span><span class="box mono">10m</span></div>
+        </div>
+        <div class="field" style="position:relative"><span class="l">Note · up to 4 keys</span>
+          <div class="chips"><span class="chip">pod <span class="x">✕</span></span><span class="chip">tenant <span class="x">✕</span></span><span class="ph">add a key…</span></div>
+          <span class="muted">Each call names the top value: <span class="mono">pod web-3</span>.</span>
+          <div class="menu" style="left:150px;top:62px">
+            <div class="hd">Keys in this hunt · last 10m</div>
+            <div class="it hot"><span>user_id</span><span class="c">12</span></div>
+            <div class="it"><span>region</span><span class="c">12</span></div>
+            <div class="it"><span>order_id</span><span class="c">11</span></div>
+            <div class="it"><span>host</span><span class="c">12</span></div>
+            <div class="sep"></div>
+            <div class="it"><span class="muted">Type a key and press ↵</span><span></span></div>
+          </div>
+        </div>
+        <div class="field"><span class="l">Sends to</span><div class="inline"><span>☑ the default webhook · hooks.slack.com</span><span class="box mono faint" style="width:200px">https://…</span><span class="muted">+ webhook</span></div></div>
+        <div class="inline" style="margin-top:4px"><button class="btn primary">Save and watch</button><button class="btn">Send a test</button><button class="btn ghost">Cancel</button></div>
+      </div>
+      <div class="prev">
+        <div style="display:flex;justify-content:space-between"><b style="font-weight:500">Would have opened · last 24 h</b><span class="mono muted">2 times · 26 min open</span></div>
+        <div class="spark">
+          <i style="height:12%"></i><i style="height:8%"></i><i style="height:14%"></i><i style="height:10%"></i><i style="height:9%"></i><i style="height:22%"></i><i style="height:60%" class="hit"></i><i style="height:48%" class="hit"></i><i style="height:12%"></i><i style="height:10%"></i><i style="height:8%"></i><i style="height:12%"></i><i style="height:11%"></i><i style="height:9%"></i><i style="height:13%"></i><i style="height:10%"></i><i style="height:12%"></i><i style="height:15%"></i><i style="height:16%"></i><i style="height:24%"></i><i style="height:70%" class="hit"></i><i style="height:52%" class="hit"></i>
+        </div>
+        <div class="mono muted" style="display:flex;justify-content:space-between;font-size:10.5px"><span>24 h ago</span><span>now</span></div>
+        <div class="muted"><span class="faint">●</span> 06:12 → 06:24 <span class="mono plate">· pod web-1</span></div>
+        <div class="muted"><span class="red">●</span> 13:38 → now <span class="mono plate">· pod web-3</span></div>
+      </div>
+    </div>
+    <div class="muted" style="width:1040px">The menu lists the keys the hunt's rows carry, most rows first; message and body are not offered. The preview names each would-be open's top value, so the note can be judged before saving.</div>
+  </div>
+
+  <!-- 53e -->
+  <div class="frame">
+    <div class="t">53e · Fewer than <span>· nothing to note</span></div>
+    <div class="win" style="width:560px;background:var(--s2);padding:18px 22px;display:flex;flex-direction:column;gap:14px">
+      <div class="field"><span class="l">Opens when</span>
+        <div class="inline"><span class="box">rows</span><span>are</span><span class="box">fewer than ▾</span><span class="box mono">1</span><span>in the last</span><span class="box mono">15m</span></div>
+      </div>
+      <div class="field"><span class="l">Note · up to 4 keys</span>
+        <div class="chips off" style="width:460px"><span class="chip">host <span class="x">✕</span></span></div>
+        <span class="muted">Fewer than opens on missing lines: there is nothing to note. Kept for at least.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 53f -->
+  <div class="frame">
+    <div class="t">53f · The call <span>· already built in #519</span></div>
+    <div class="call">
+      <div><span class="app">Toposcope</span> <span style="color:#9b9b9b;font-size:12px">APP 13:38</span></div>
+      <div><b style="color:#fff">Checkout waits</b> fired</div>
+      <div><code>service:checkout level:warn</code></div>
+      <div><b style="color:#fff">Count</b> 12 ≥ 5</div>
+      <div>pod web-3 · 8 lines</div>
+      <div style="color:#1d9bd1">Open in Toposcope</div>
+    </div>
+  </div>
+
+  <div class="sticky">
+    <b>Terms</b>
+    <ul>
+      <li>note — the keys a monitor notes</li>
+      <li>opened on — the values it kept when it opened</li>
+      <li>hunt, saved hunt, query, window, as the term list</li>
+    </ul>
+  </div>
+
+</div>
+</body>
+</html>

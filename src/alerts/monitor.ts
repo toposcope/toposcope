@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import type { AlertRule } from "../control/alerts";
 import type { SavedSearch } from "../control/saved-searches";
 import { parseRangeMs } from "../query/relative";
-import { type MonitorMeasure, callRetryMs, fewerThanProblem, remindEveryMs, type CantTell, type MonitorResult, type OpensWhen } from "../shared/monitor";
+import { type MonitorMeasure, type StretchAbout, callRetryMs, topAbout, fewerThanProblem, remindEveryMs, type CantTell, type MonitorResult, type OpensWhen } from "../shared/monitor";
 import type { WebhookOutcome } from "./delivery";
 import { beginStretch, noteReading, openStretch, pendingResolved, recordCall, recordResult, resolveStretch, setCalledAt, setCantTell, setOpenCall, setResolvedCall, type CallWhat, type MonitorStretch, type Reading } from "./monitor-store";
 import { alertLink, alertWebhookBody, readingMessage, renderResolved, renderWebhook, sendsResolved, thresholdFillValues, type CallState, type WebhookPayload } from "./payload";
@@ -37,6 +37,11 @@ export type SearchMonitorDeps = CallDeps & {
    * linked source short inside it. Without it, every reading can tell.
    */
   cantTell?: (saved: SavedSearch, windowMs: number, now: number) => CantTell | null;
+  /**
+   * The top values of each noted key among the rows the saved search matched in its window: read
+   * once, when a stretch opens. Without it, a stretch keeps none.
+   */
+  about?: (saved: SavedSearch, keys: string[]) => Promise<StretchAbout[]>;
   /**
    * Keeps the pass's result and value in `monitor_results`, as push and HTTP(S) results are, so
    * that a share can read a monitor's value over time (`GET /share/v1/monitors/:id/results`).
@@ -150,6 +155,15 @@ export async function passSearchMonitor(
       if (cantTell) {
         result = null;
         console.warn(`monitor ${rule.id} can't tell: ${cantTell.kind}`);
+      }
+    }
+    if (result === "fail" && !fewer && rule.note?.length && deps.about && !openStretch(rule.id, db)) {
+      // It opens on this pass: keep what it was about. A failed read keeps none and opens all the same.
+      try {
+        reading = { ...reading, about: await deps.about(saved, rule.note) };
+      } catch (err) {
+        console.warn(`monitor ${rule.id} could not read what it was about`, err);
+        reading = { ...reading, about: [], aboutFailed: true };
       }
     }
     if (result) {
@@ -334,6 +348,7 @@ function searchCallPayload(
     base && from && to
       ? alertLink(base, { savedId: saved.id, query: saved.query, agg: saved.agg, from, to })
       : null;
+  const top = topAbout(stretch.about ?? [], rule.note ?? []);
   const defaultBody = alertWebhookBody({
     url: input.url,
     alert: {
@@ -349,6 +364,8 @@ function searchCallPayload(
     firedAt,
     link,
     call,
+    about: stretch.about ?? [],
+    top,
   });
   const values = thresholdFillValues({
     name: rule.name,
@@ -360,6 +377,7 @@ function searchCallPayload(
     link,
     call,
     message: stretch.open_message,
+    top,
   });
   return what === "resolved" ? renderResolved(rule, defaultBody, values)! : renderWebhook(rule, defaultBody, values);
 }

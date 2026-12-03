@@ -8,7 +8,7 @@ import { AgentBadge, OpenAgent } from "./agent-badge";
 import { agentWatchWords } from "../agents";
 import type { HeldSource } from "../../shared/held";
 import type { MonitorCall, MonitorStretch, MonitorView, MonitorsFromSource, MonitorsResponse, PushResultRow, SourceMonitor } from "@/types";
-import { ackedLine, checksLine, checksTitle, clockAt, httpLane, isAcked, nowTitle, laneKind, laneReadout, markHover, markPeek, markRowTime, markSpanLabel, watchMarkText, type WatchMarkGroup, pushBands, pushDueLine, pushReadout, pushTicks, pushValue, resultCard, type LaneReadout, nowLabel, openedToday, deliveries, lastCheckAt, watchDot, type WatchDot, sentDots, sortForWatch, sourceOf, stretchSpans, watchFilters, watchMarks, watchRanges, watchTicks, type WatchFilter, type WatchRange, placeShows, sourceDefinition, sourceKindWords, sourceRow, sourceStanding, sourceStretch, watchPlaces, watchSummary, type SourceStanding, type WatchPlace } from "@/watch";
+import { openedOnTag, ackedLine, checksLine, checksTitle, clockAt, httpLane, isAcked, nowTitle, laneKind, laneReadout, markHover, markPeek, markRowTime, markSpanLabel, watchMarkText, type WatchMarkGroup, pushBands, pushDueLine, pushReadout, pushTicks, pushValue, resultCard, type LaneReadout, nowLabel, openedToday, deliveries, lastCheckAt, watchDot, type WatchDot, sentDots, sortForWatch, sourceOf, stretchSpans, watchFilters, watchMarks, watchRanges, watchTicks, type WatchFilter, type WatchRange, placeShows, sourceDefinition, sourceKindWords, sourceRow, sourceStanding, sourceStretch, watchPlaces, watchSummary, type SourceStanding, type WatchPlace } from "@/watch";
 import { Empty } from "@/components/ui/states";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDuration } from "../../shared/duration";
@@ -120,6 +120,26 @@ export function PlaceTags({ monitor }: { monitor: Pick<MonitorView, "service" | 
   );
 }
 
+/** Sheet 53a: an open monitor's first noted key's top value, and how many lines carried it. */
+export function OpenedOnTag({ monitor }: { monitor: Pick<MonitorView, "state" | "open" | "note"> }) {
+  const top = openedOnTag(monitor);
+  if (!top) {
+    return null;
+  }
+  return (
+    <span
+      data-opened-on=""
+      title={`Opened on ${top.key} ${top.value} · ${top.count} ${top.count === 1 ? "line" : "lines"}`}
+      className="inline-flex h-[18px] max-w-[220px] shrink-0 items-center gap-1 rounded-md border border-plate/35 px-1.5 font-mono text-2xs whitespace-nowrap text-plate"
+    >
+      <span className="truncate">
+        {top.key} {top.value}
+      </span>
+      <span className="text-faint">{top.count}</span>
+    </span>
+  );
+}
+
 function RowHead({ monitor, nowMs, onOpen }: { monitor: MonitorView; nowMs: number; onOpen: Props["onOpen"] }) {
   const dot = watchDot(monitor);
   return (
@@ -139,6 +159,7 @@ function RowHead({ monitor, nowMs, onOpen }: { monitor: MonitorView; nowMs: numb
         <span className="flex min-w-0 shrink">
           <PlaceTags monitor={monitor} />
         </span>
+        <OpenedOnTag monitor={monitor} />
       </span>
       <Tip text={checksTitle(monitor, nowMs)} className="font-mono text-xs text-muted-foreground">
         {checksLine(monitor)}

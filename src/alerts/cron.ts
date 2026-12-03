@@ -21,6 +21,7 @@ import { pingWatchdog } from "./watchdog";
 import { evaluateAlertSeries, evaluateShareSeries } from "./series";
 import { evaluateFirstSeenRule, firstSeenDeps, firstSeenWatchMs } from "./first-seen";
 import { forRunningVersion } from "../control/update-event";
+import { readAbout } from "./about";
 
 // The call itself lives with the rest of delivery, where the HTTP(S) loop imports it too (#178).
 export { postWebhook };
@@ -94,6 +95,7 @@ export async function evaluateAlerts(now = Date.now()): Promise<void> {
       recordEval: (id, stamp, database) =>
         recordEvalAttempt(id, { ...stamp, error: stamp.error ? clipError(stamp.error) : null }, database),
       cantTell: (s, windowMs, at) => cantTellNow(s.query, windowMs, at),
+      about: (s, keys) => readAbout({ ...s, query: forRunningVersion(s.query) }, keys),
       // No message or host: a search's message names what its rows say, which a share must not read.
       keepResult: (pass) =>
         recordPushResult({ ...pass, exit_code: null, duration_ms: null, unit: null, message: "", host: "", via: "search", service: rule.service ?? "" }).catch((err) =>

@@ -719,11 +719,11 @@ export async function facetsWithFingerprints(
  * One field's values by count in the window, following the whole `q` (nothing omitted): a
  * share's Top-N (#225). Core fields read their rollup as the sidebar does; any other key is an attr.
  */
-export async function topValues(filters: SearchFilters, key: string, limit?: number): Promise<FacetValue[]> {
+export async function topValues(filters: SearchFilters, key: string, limit?: number, strict = false): Promise<FacetValue[]> {
   const resolved = resolveFilters(filters);
   return key === "level" || key === "service" || key === "host"
     ? facetValues(resolved, key, limit, false)
-    : attrFacetValues(resolved, key, limit, false);
+    : attrFacetValues(resolved, key, limit, false, !strict);
 }
 
 async function clickhouseQuerySoft<T>(
@@ -800,12 +800,15 @@ export async function attrKeys(filters: SearchFilters): Promise<AttrKeyCount[]> 
   }));
 }
 
+/** `soft`: a failed read is no values; otherwise it throws, for a caller that must tell the two apart. */
 async function attrFacetValues(
   filters: SearchFilters,
   key: string,
   limit = facetLimit,
   omitSelf = true,
+  soft = true,
 ): Promise<FacetValue[]> {
+  const read = soft ? clickhouseQuerySoft : clickhouseQuery;
   const omit = omitSelf ? key : undefined;
   const compiled = compiledFor(filters.q, omit);
   const take = clampFacetLimit(limit);
@@ -822,7 +825,7 @@ async function attrFacetValues(
       LIMIT {limit:UInt32}
       ${attrQuerySettings}
     `;
-    return mapFacetRows(await clickhouseQuerySoft<FacetRow>(query, params));
+    return mapFacetRows(await read<FacetRow>(query, params));
   }
   const { sql, params } = buildWhere(filters, false, omit);
   params.attr_key = key;
@@ -836,7 +839,7 @@ async function attrFacetValues(
     LIMIT {limit:UInt32}
     ${attrQuerySettings}
   `;
-  return mapFacetRows(await clickhouseQuerySoft<FacetRow>(query, params));
+  return mapFacetRows(await read<FacetRow>(query, params));
 }
 
 export async function attrFacets(

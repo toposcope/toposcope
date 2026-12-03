@@ -26,6 +26,7 @@ export const thresholdFillIns: AlertFillIn[] = [
   { name: "resolved_at", about: "ISO time", isNew: true },
   { name: "duration", about: "how long it has been open", isNew: true },
   { name: "message", about: "the result that opened it", isNew: true },
+  { name: "about", about: "the top noted value, key value" },
 ];
 
 /** Frame 15f's list, for a new-fingerprints alert. */
