@@ -233,6 +233,7 @@ SQLite migrations add columns. Extra columns on a downgrade are unused, not a wi
 
 | From | Pin | Notes |
 | --- | --- | --- |
+| 0.15.16 | `0.15.15` | Adds `alert_rules.note`, `monitor_stretches.about` and `about_failed`, unused there: calls stop naming values and Watch stops showing them. A search monitor's checks kept in `monitor_results` show there as ticks on its Watch lane until they age out |
 | 0.15.15 | `0.15.14` | Changes no tables. A share's `lines` is ignored there: its lines reads answer 404, as any unknown route |
 | 0.15.14 | `0.15.13` | Changes no tables. Before going back, give every share that reads monitors alone `metric_names` or `logs`: 0.15.13 cannot load a share that reads nothing else. A share's `monitors` list is ignored there |
 | 0.15.13 | `0.15.12` | Changes no tables. Before going back, cut every share to 8 `split` and 8 `narrow` keys: 0.15.12 cannot load a share that has more |
